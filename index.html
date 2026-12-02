@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0e7490">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Διαβήτης">
+    <title>Ημερολόγιο Διαβήτη & Υδατάνθρακες</title>
+    <link id="pwa-manifest-link" rel="manifest" href="">
+    <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Επικεφαλίδα -->
+    <header class="bg-gradient-to-r from-cyan-800 via-teal-800 to-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/15 p-2.5 rounded-xl backdrop-blur-xs">
+                    <i class="fa-solid fa-heart-pulse text-2xl text-emerald-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Ημερολόγιο Διαβήτη & Υδατάνθρακες</h1>
+                    <p class="text-xs sm:text-sm text-cyan-100/90">Καθημερινή καταγραφή γευμάτων, υδατανθράκων, μονάδων ινσουλίνης & σακχάρου</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <button type="button" onclick="openShareModal()" class="flex items-center gap-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-200/40 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition cursor-pointer" title="Κοινόχρηστος λογαριασμός Sign In & συγχρονισμός με σύζυγο">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span id="shared-room-badge">Sign In / Κοινό</span>
+                </button>
+                <button type="button" onclick="triggerInstallApp()" class="flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl shadow-xs transition cursor-pointer" title="Λήψη / Εγκατάσταση ως εφαρμογή στο κινητό">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    <span>Λήψη App</span>
+                </button>
+                <button type="button" onclick="goToToday()" class="bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
+                    Σήμερα
+                </button>
+                <div class="flex items-center bg-white/10 rounded-xl p-1 border border-white/15">
+                    <button type="button" onclick="changeDay(-1)" class="p-1.5 hover:bg-white/15 rounded-lg transition cursor-pointer" title="Προηγούμενη μέρα">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <input type="date" id="selected-date" onchange="onDateInputChange()"
+                        class="bg-transparent text-white text-xs sm:text-sm font-semibold px-2 py-1 focus:outline-none cursor-pointer [color-scheme:dark]">
+                    <button type="button" onclick="changeDay(1)" class="p-1.5 hover:bg-white/15 rounded-lg transition cursor-pointer" title="Επόμενη μέρα">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+                <button type="button" onclick="exportToCSV()" class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-xs transition cursor-pointer" title="Εξαγωγή ιστορικού σε CSV">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>CSV</span>
+                </button>
+                <button type="button" onclick="exportBackupJSON()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer" title="Λήψη αντιγράφου ασφαλείας JSON">
+                    <i class="fa-solid fa-download"></i>
+                    <span class="hidden sm:inline">Backup</span>
+                </button>
+                <button type="button" onclick="triggerImportJSON()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer" title="Επαναφορά δεδομένων από αρχείο JSON">
+                    <i class="fa-solid fa-upload"></i>
+                    <span class="hidden sm:inline">Επαναφορά</span>
+                </button>
+                <input type="file" id="import-json-input" accept=".json,application/json" onchange="handleImportJSON(event)" class="hidden">
+            </div>
+        </div>
+    </header>
+
+    <!-- Κύριο Περιεχόμενο -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+        <!-- Σύνοψη Ημέρας -->
+        <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-700">Σύνοψη Ημέρας</span>
+                    <h2 id="summary-date-label" class="text-lg sm:text-xl font-bold text-slate-800">Φόρτωση...</h2>
+                </div>
+                <button type="button" onclick="openGoalModal()" class="text-xs font-semibold text-cyan-700 hover:text-cyan-900 bg-cyan-50 hover:bg-cyan-100 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Στόχος: <strong id="goal-display-badge">180g</strong></span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Συνολικοί Υδατάνθρακες -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                        <span>ΥΔΑΤΑΝΘΡΑΚΕΣ ΗΜΕΡΑΣ</span>
+                        <i class="fa-solid fa-wheat-awn text-amber-500 text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="total-carbs-display" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0g</span>
+                        <span id="goal-remaining-text" class="text-xs font-medium text-slate-500">από 180g</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2 rounded-full mt-3 overflow-hidden">
+                        <div id="carbs-progress-bar" class="bg-cyan-600 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Αριθμός Γευμάτων -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                        <span>ΚΑΤΑΓΕΓΡΑΜΜΕΝΑ ΓΕΥΜΑΤΑ</span>
+                        <i class="fa-solid fa-utensils text-cyan-600 text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="meals-count-display" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+                        <span id="total-fiber-display" class="text-xs font-medium text-slate-500">Ίνες: 0g</span>
+                    </div>
+                    <p id="avg-gl-display" class="text-xs text-slate-500 mt-3">Γλυκαιμικό φορτίο ημέρας: <strong>0</strong></p>
+                </div>
+
+                <!-- Τελευταίο Σάκχαρο -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                        <span>ΤΕΛΕΥΤΑΙΟ ΣΑΚΧΑΡΟ</span>
+                        <i class="fa-solid fa-droplet text-rose-500 text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="latest-glucose-display" class="text-2xl sm:text-3xl font-extrabold text-slate-900">—</span>
+                        <span class="text-xs font-medium text-slate-500">mg/dL</span>
+                    </div>
+                    <p id="glucose-status-text" class="text-xs text-slate-500 mt-3">Καμία μέτρηση σήμερα</p>
+                </div>
+
+                <!-- Εκτίμηση Μονάδων Ινσουλίνης -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                        <span>ΕΚΤΙΜΗΣΗ ΙΝΣΟΥΛΙΝΗΣ</span>
+                        <i class="fa-solid fa-syringe text-indigo-600 text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="estimated-insulin-display" class="text-2xl sm:text-3xl font-extrabold text-indigo-700">0.0 U</span>
+                        <span class="text-xs font-medium text-slate-500">σύνολο</span>
+                    </div>
+                    <p id="estimated-insulin-breakdown" class="text-xs text-slate-500 mt-3">Γεύματα: 0.0 U · Διόρθωση: 0.0 U</p>
+                </div>
+            </div>
+
+            <!-- Μπάρα Υπολογισμού Μονάδων Ινσουλίνης & Διόρθωσης Σακχάρου -->
+            <div class="mt-4 bg-cyan-50/70 border border-cyan-200/80 rounded-xl px-4 py-3 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm">
+                        <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-syringe text-cyan-700"></i>
+                            Ινσουλίνη Υδατανθράκων:
+                            <strong id="day-meal-insulin-display" class="text-cyan-800 text-base">0.0 U</strong>
+                        </span>
+                        <span class="text-slate-300 hidden sm:inline">|</span>
+                        <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-droplet text-rose-600"></i>
+                            Διόρθωση Σακχάρου:
+                            <strong id="day-correction-insulin-display" class="text-rose-700 text-base">0.0 U</strong>
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                        <button type="button" onclick="openRatiosModal()" class="text-cyan-700 hover:text-cyan-900 underline underline-offset-2 cursor-pointer">
+                            Διαιρέσεις γευμάτων
+                        </button>
+                        <button type="button" onclick="openCorrectionModal()" class="text-rose-700 hover:text-rose-900 underline underline-offset-2 cursor-pointer">
+                            Διόρθωση σακχάρου
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Γρήγορος Υπολογισμός με Αριθμούς (Υδατάνθρακες & Σάκχαρο) -->
+                <div class="pt-2.5 border-t border-cyan-200/80 space-y-2.5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <!-- Υπολογισμός Υδατανθράκων -->
+                        <div class="bg-white/90 border border-cyan-200/70 rounded-lg px-3 py-2 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="quick-calc-carbs" class="text-[11px] font-bold text-slate-700">
+                                    Υδατάνθρακες (g)
+                                </label>
+                                <select id="quick-calc-period" onchange="updateQuickDoseCalculators()"
+                                    class="text-[11px] font-semibold bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-cyan-600">
+                                    <option value="morning">Πρωί</option>
+                                    <option value="noon">Μεσημέρι</option>
+                                    <option value="evening">Βράδυ</option>
+                                </select>
+                            </div>
+                            <input type="number" id="quick-calc-carbs" step="0.1" min="0" placeholder="π.χ. 63.5"
+                                oninput="updateQuickDoseCalculators()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                            <div class="flex items-center justify-between text-xs pt-0.5 border-t border-slate-100">
+                                <span id="quick-calc-carbs-formula" class="text-[11px] text-slate-500">63.5 ÷ 17</span>
+                                <div class="flex items-center gap-2">
+                                    <strong id="quick-calc-carbs-result" class="text-sm font-extrabold text-cyan-700">0.0 U</strong>
+                                    <button type="button" onclick="transferQuickCarbsToMeal()"
+                                        class="text-[11px] font-semibold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 px-2 py-0.5 rounded-md transition cursor-pointer"
+                                        title="Μεταφορά γραμμαρίων στο γεύμα">
+                                        Μεταφορά
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Υπολογισμός Διόρθωσης Σακχάρου -->
+                        <div class="bg-white/90 border border-rose-200/70 rounded-lg px-3 py-2 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="quick-calc-glucose" class="text-[11px] font-bold text-slate-700">
+                                    Σάκχαρο (mg/dL)
+                                </label>
+                                <span id="quick-calc-glucose-rule" class="text-[11px] font-semibold text-rose-700">
+                                    -100 ÷ 150
+                                </span>
+                            </div>
+                            <input type="number" id="quick-calc-glucose" step="1" min="0" placeholder="π.χ. 274"
+                                oninput="updateQuickDoseCalculators()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                            <div class="flex items-center justify-between text-xs pt-0.5 border-t border-slate-100">
+                                <span id="quick-calc-glucose-formula" class="text-[11px] text-slate-500">(274 - 100) ÷ 150</span>
+                                <strong id="quick-calc-glucose-result" class="text-sm font-extrabold text-rose-700">0.0 U</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Σύνολο και των 2 -->
+                    <div class="bg-white border border-slate-300/90 rounded-lg px-3.5 py-2 flex items-center justify-between gap-2">
+                        <span id="quick-calc-total-formula" class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus-minus text-cyan-600"></i>
+                            <span>Σύνολο και των 2:</span>
+                        </span>
+                        <strong id="quick-calc-total-result" class="text-base font-extrabold text-slate-900">0.0 U</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Δύο στήλες: Αριστερά Προσθήκη Φαγητού & Υπολογιστής | Δεξιά Ιστορικό Ημέρας & Μετρήσεις -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- ΑΡΙΣΤΕΡΗ ΣΤΗΛΗ: Προσθήκη Φαγητού & Υπολογισμός Υδατανθράκων -->
+            <section class="lg:col-span-5 bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-calculator text-cyan-700"></i>
+                        <span>Προσθήκη Φαγητού</span>
+                    </h2>
+                    <span class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
+                        Αυτόματος Υπολογισμός
+                    </span>
+                </div>
+
+                <!-- Εναλλαγή Λειτουργίας: Έξυπνη Περιγραφή vs Χειροκίνητη Καταχώρηση -->
+                <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                    <button type="button" id="tab-smart" onclick="setEntryMode('smart')"
+                        class="py-2 px-3 rounded-lg bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+                        Περιγραφή Γεύματος
+                    </button>
+                    <button type="button" id="tab-manual" onclick="setEntryMode('manual')"
+                        class="py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                        Χειροκίνητα Γραμμάρια
+                    </button>
+                </div>
+
+                <!-- Φόρμα 1: Έξυπνη Περιγραφή Φαγητού -->
+                <form id="smart-food-form" onsubmit="handleSmartFoodSubmit(event)" class="space-y-4">
+                    <div>
+                        <label for="smart-food-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Τι έφαγες; (γράψε φαγητό και ποσότητα)
+                        </label>
+                        <textarea id="smart-food-input" rows="3" required
+                            oninput="previewSmartCarbs()"
+                            placeholder="π.χ. 1 πιάτο φακές και 1 φέτα ψωμί ολικής, ή 2 αυγά και 1 μήλο, ή 150γρ ρύζι..."
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:border-transparent"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="meal-category" class="block text-xs font-semibold text-slate-700 mb-1">Γεύμα</label>
+                            <select id="meal-category" onchange="updateMealDosePreview()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                                <option value="Πρωινό">Πρωινό</option>
+                                <option value="Μεσημεριανό">Μεσημεριανό</option>
+                                <option value="Βραδινό">Βραδινό</option>
+                                <option value="Σνακ">Σνακ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="meal-time" class="block text-xs font-semibold text-slate-700 mb-1">Ώρα</label>
+                            <input type="time" id="meal-time" required onchange="updateMealDosePreview()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        </div>
+                    </div>
+
+                    <!-- Ζωντανή Προεπισκόπηση Υδατανθράκων -->
+                    <div id="smart-preview-box" class="bg-cyan-50/80 border border-cyan-200/80 rounded-xl p-3.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-cyan-900">Εκτίμηση Υδατανθράκων:</span>
+                            <span id="preview-carbs-value" class="text-lg font-extrabold text-cyan-800">0g</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-indigo-800 bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-100">
+                            <span id="preview-insulin-label" class="font-medium">Εκτίμηση Ινσουλίνης (Πρωί ÷17):</span>
+                            <strong id="preview-insulin-value" class="font-extrabold">0.0 U</strong>
+                        </div>
+                        <div id="preview-breakdown" class="text-xs text-slate-600 leading-relaxed">
+                            Γράψε ένα φαγητό για να δεις ανάλυση υδατανθράκων, φυτικών ινών και επίδρασης στο σάκχαρο.
+                        </div>
+                    </div>
+
+                    <label class="flex items-center gap-2.5 bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-2.5 cursor-pointer transition select-none">
+                        <input type="checkbox" id="smart-add-favorite" class="w-4 h-4 rounded text-amber-500 border-amber-300 focus:ring-amber-400 cursor-pointer">
+                        <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-star text-amber-500"></i>
+                            <span>Προσθήκη και στα Αγαπημένα μου</span>
+                        </span>
+                    </label>
+
+                    <button type="submit" class="w-full bg-cyan-700 hover:bg-cyan-800 text-white font-bold py-3 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>Αποθήκευση στο Ημερολόγιο</span>
+                    </button>
+                </form>
+
+                <!-- Φόρμα 2: Χειροκίνητη Καταχώρηση -->
+                <form id="manual-food-form" onsubmit="handleManualFoodSubmit(event)" class="space-y-4 hidden">
+                    <div>
+                        <label for="manual-food-name" class="block text-xs font-semibold text-slate-700 mb-1">Ονομασία φαγητού / γεύματος</label>
+                        <input type="text" id="manual-food-name" required placeholder="π.χ. Μακαρόνια με κιμά (1 μερίδα)"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="manual-carbs" class="block text-xs font-semibold text-slate-700 mb-1">Υδατάνθρακες (g) *</label>
+                            <input type="number" id="manual-carbs" step="0.1" min="0" required placeholder="π.χ. 45"
+                                oninput="updateMealDosePreview()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        </div>
+                        <div>
+                            <label for="manual-fiber" class="block text-xs font-semibold text-slate-700 mb-1">Φυτικές Ίνες (g)</label>
+                            <input type="number" id="manual-fiber" step="0.1" min="0" placeholder="π.χ. 4"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        </div>
+                    </div>
+
+                    <div class="bg-indigo-50/70 border border-indigo-200/70 rounded-xl px-3.5 py-2 flex items-center justify-between text-xs text-indigo-900">
+                        <span id="manual-insulin-label" class="font-medium">Εκτίμηση Ινσουλίνης:</span>
+                        <strong id="manual-insulin-value" class="text-sm font-extrabold text-indigo-700">0.0 U</strong>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="manual-category" class="block text-xs font-semibold text-slate-700 mb-1">Γεύμα</label>
+                            <select id="manual-category" onchange="updateMealDosePreview()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                                <option value="Πρωινό">Πρωινό</option>
+                                <option value="Μεσημεριανό">Μεσημεριανό</option>
+                                <option value="Βραδινό">Βραδινό</option>
+                                <option value="Σνακ">Σνακ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="manual-time" class="block text-xs font-semibold text-slate-700 mb-1">Ώρα</label>
+                            <input type="time" id="manual-time" required onchange="updateMealDosePreview()"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        </div>
+                    </div>
+
+                    <label class="flex items-center gap-2.5 bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-2.5 cursor-pointer transition select-none">
+                        <input type="checkbox" id="manual-add-favorite" class="w-4 h-4 rounded text-amber-500 border-amber-300 focus:ring-amber-400 cursor-pointer">
+                        <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-star text-amber-500"></i>
+                            <span>Προσθήκη και στα Αγαπημένα μου</span>
+                        </span>
+                    </label>
+
+                    <button type="submit" class="w-full bg-cyan-700 hover:bg-cyan-800 text-white font-bold py-3 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>Αποθήκευση στο Ημερολόγιο</span>
+                    </button>
+                </form>
+
+                <!-- Τα Αγαπημένα μου (Προσθήκη & Αφαίρεση) -->
+                <div class="pt-4 border-t border-slate-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-star text-amber-500"></i>
+                            <span>Τα Αγαπημένα μου</span>
+                        </p>
+                        <button type="button" onclick="toggleAddFavoriteForm()"
+                            class="text-[11px] font-semibold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer">
+                            <i class="fa-solid fa-plus text-[10px]"></i>
+                            <span>Προσθήκη</span>
+                        </button>
+                    </div>
+
+                    <form id="add-favorite-form" onsubmit="handleAddFavoriteSubmit(event)" class="hidden bg-amber-50/60 border border-amber-200/80 rounded-xl p-2.5 space-y-2 fade-in">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <input type="text" id="new-fav-name" required placeholder="Όνομα φαγητού (π.χ. 1 τοστ)"
+                                class="sm:col-span-7 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <input type="number" id="new-fav-carbs" step="0.1" min="0" required placeholder="Υδατ. (g)"
+                                class="sm:col-span-3 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <button type="submit" class="sm:col-span-2 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-lg py-1.5 px-2 transition cursor-pointer">
+                                OK
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="favorite-chips" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Βασικές Συχνές Τροφές -->
+                <div class="pt-4 border-t border-slate-200/80">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Βασικές Συχνές Τροφές (άμεση προσθήκη)</p>
+                    <div id="quick-food-chips" class="flex flex-wrap gap-2"></div>
+                </div>
+            </section>
+
+            <!-- ΔΕΞΙΑ ΣΤΗΛΗ: Ημερήσιο Ιστορικό Γευμάτων, Ινσουλίνη, Σάκχαρο & Σημειώσεις -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- Ιστορικό Γευμάτων Ημέρας -->
+                <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-cyan-700"></i>
+                                <span>Ιστορικό Γευμάτων</span>
+                            </h2>
+                            <p id="history-day-subtitle" class="text-xs text-slate-500"></p>
+                        </div>
+                        <span id="history-meals-badge" class="text-xs font-semibold bg-slate-100 text-slate-700 px-3 py-1 rounded-full">
+                            0 γεύματα
+                        </span>
+                    </div>
+
+                    <div id="meals-list-container" class="space-y-3"></div>
+                </section>
+
+                <!-- Καταγραφή Πραγματικής Δόσης Ινσουλίνης -->
+                <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-syringe text-indigo-600"></i>
+                            <span>Πραγματική Ινσουλίνη που Έκανες</span>
+                        </h2>
+                        <div class="text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-lg">
+                            Σύνολο ημέρας: <span id="actual-insulin-total-display">0.0 U</span>
+                        </div>
+                    </div>
+
+                    <form onsubmit="addActualInsulinDose(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <input type="number" id="actual-insulin-units" step="0.5" min="0.5" max="200" required placeholder="Μονάδες (U)"
+                            class="sm:col-span-3 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <select id="actual-insulin-type"
+                            class="sm:col-span-3 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Γεύμα + Διόρθωση">Γεύμα + Διόρθωση</option>
+                            <option value="Γεύμα">Γεύμα</option>
+                            <option value="Διόρθωση">Διόρθωση</option>
+                            <option value="Βασική">Βασική</option>
+                        </select>
+                        <input type="time" id="actual-insulin-time" required
+                            class="sm:col-span-3 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <button type="submit" class="sm:col-span-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Καταγραφή</span>
+                        </button>
+                        <input type="text" id="actual-insulin-note" placeholder="Προαιρετική σημείωση (π.χ. έγινε πριν το φαγητό)..."
+                            class="sm:col-span-12 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </form>
+
+                    <div id="actual-insulin-list-container" class="space-y-2"></div>
+                </section>
+
+                <!-- Καταγραφή Μετρήσεων Σακχάρου -->
+                <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-droplet text-rose-500"></i>
+                            <span>Μετρήσεις Σακχάρου</span>
+                        </h2>
+                        <span class="text-xs text-slate-500">mg/dL</span>
+                    </div>
+
+                    <form onsubmit="addGlucoseReading(event)" class="flex flex-col sm:flex-row gap-2.5 mb-4">
+                        <input type="number" id="glucose-value" min="20" max="600" required placeholder="π.χ. 115"
+                            class="sm:w-32 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        <input type="time" id="glucose-time" required
+                            class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2 rounded-xl text-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Προσθήκη</span>
+                        </button>
+                    </form>
+
+                    <div id="glucose-list-container" class="space-y-2"></div>
+                </section>
+
+                <!-- Σημειώσεις Ημέρας & Συνθήκες -->
+                <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-note-sticky text-amber-500"></i>
+                            <span>Σημειώσεις Ημέρας & Συνθήκες</span>
+                        </h2>
+                        <span id="day-note-status" class="text-[11px] font-medium text-slate-400">Αποθηκεύεται αυτόματα</span>
+                    </div>
+                    <textarea id="day-notes-input" rows="2" oninput="onDayNoteInput()"
+                        placeholder="π.χ. Περπάτημα 30 λεπτά, κακός ύπνος, άγχος στη δουλειά ή αδιαθεσία..."
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-600"></textarea>
+                </section>
+
+                <!-- Εβδομαδιαία Εικόνα Υδατανθράκων (Τελευταίες 7 Ημέρες) -->
+                <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column text-cyan-700"></i>
+                            <span>Τελευταίες 7 Ημέρες (Υδατάνθρακες)</span>
+                        </h2>
+                        <span class="text-xs text-slate-500">Γραμμάρια (g)</span>
+                    </div>
+                    <div class="h-56 w-full">
+                        <canvas id="weeklyCarbsChart"></canvas>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Υποσημείωση -->
+    <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slate-500">
+        Οι εκτιμήσεις υδατανθράκων, γλυκαιμικού φορτίου και μονάδων ινσουλίνης είναι ενδεικτικές και αποθηκεύονται τοπικά στον browser σου (και συγχρονίζονται αν συνδεθεί κοινός λογαριασμός). Συμβουλεύσου πάντα τον θεράποντα ιατρό σου για θεραπευτικές αποφάσεις.
+    </footer>
+
+    <!-- Modal Ρύθμισης Στόχου Υδατανθράκων -->
+    <div id="goal-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Ημερήσιος Στόχος Υδατανθράκων</h3>
+                <button type="button" onclick="closeGoalModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">Όρισε τον ενδεικτικό ημερήσιο στόχο σου σε γραμμάρια υδατανθράκων.</p>
+            <form onsubmit="saveDailyGoal(event)" class="space-y-4">
+                <div>
+                    <label for="goal-input" class="block text-xs font-semibold text-slate-700 mb-1">Στόχος (γραμμάρια / ημέρα)</label>
+                    <input type="number" id="goal-input" min="20" max="1000" step="5" required
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeGoalModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Ακύρωση</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 text-white cursor-pointer">Αποθήκευση</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Επεξεργασίας Γεύματος -->
+    <div id="edit-meal-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-cyan-700"></i>
+                    <span>Επεξεργασία Γεύματος</span>
+                </h3>
+                <button type="button" onclick="closeEditMealModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="saveEditedMeal(event)" class="space-y-3.5">
+                <input type="hidden" id="edit-meal-id">
+                <div>
+                    <label for="edit-meal-name" class="block text-xs font-semibold text-slate-700 mb-1">Περιγραφή / Φαγητό</label>
+                    <input type="text" id="edit-meal-name" required
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit-meal-category" class="block text-xs font-semibold text-slate-700 mb-1">Γεύμα</label>
+                        <select id="edit-meal-category"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                            <option value="Πρωινό">Πρωινό</option>
+                            <option value="Μεσημεριανό">Μεσημεριανό</option>
+                            <option value="Βραδινό">Βραδινό</option>
+                            <option value="Σνακ">Σνακ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="edit-meal-time" class="block text-xs font-semibold text-slate-700 mb-1">Ώρα</label>
+                        <input type="time" id="edit-meal-time" required
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit-meal-carbs" class="block text-xs font-semibold text-slate-700 mb-1">Υδατάνθρακες (g) *</label>
+                        <input type="number" id="edit-meal-carbs" step="0.1" min="0" required
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                    </div>
+                    <div>
+                        <label for="edit-meal-fiber" class="block text-xs font-semibold text-slate-700 mb-1">Φυτικές Ίνες (g)</label>
+                        <input type="number" id="edit-meal-fiber" step="0.1" min="0"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditMealModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Ακύρωση</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 text-white cursor-pointer">Αποθήκευση Αλλαγών</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Ρύθμισης Διαιρέσεων Ινσουλίνης (Πρωί / Μεσημέρι / Βράδυ) -->
+    <div id="ratios-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-syringe text-cyan-700"></i>
+                    <span>Διαιρέσεις Ινσουλίνης ανά Ζώνη</span>
+                </h3>
+                <button type="button" onclick="closeRatiosModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                Υπολογισμός: <strong>Υδατάνθρακες ÷ Διαίρεση</strong>. Όρισε πόσα γραμμάρια υδατανθράκων αντιστοιχούν σε 1 μονάδα ινσουλίνης για κάθε ζώνη της ημέρας.
+            </p>
+            <form onsubmit="saveRatios(event)" class="space-y-3.5">
+                <div>
+                    <label for="ratio-morning-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Πρωί <span class="text-slate-400 font-normal">(έως 11:59 · προεπιλογή 17)</span>
+                    </label>
+                    <input type="number" id="ratio-morning-input" min="1" max="200" step="0.5" required
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                </div>
+                <div>
+                    <label for="ratio-noon-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Μεσημέρι <span class="text-slate-400 font-normal">(12:00 – 17:59 · προεπιλογή 23)</span>
+                    </label>
+                    <input type="number" id="ratio-noon-input" min="1" max="200" step="0.5" required
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                </div>
+                <div>
+                    <label for="ratio-evening-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Βράδυ <span class="text-slate-400 font-normal">(από 18:00 · προεπιλογή 20)</span>
+                    </label>
+                    <input type="number" id="ratio-evening-input" min="1" max="200" step="0.5" required
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeRatiosModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Ακύρωση</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 text-white cursor-pointer">Αποθήκευση</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Ρύθμισης Διόρθωσης Σακχάρου -->
+    <div id="correction-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-droplet text-rose-500"></i>
+                    <span>Διόρθωση Σακχάρου</span>
+                </h3>
+                <button type="button" onclick="closeCorrectionModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                Υπολογισμός: <strong>(Σάκχαρο − Αφαίρεση) ÷ Διαίρεση</strong>. Αν η τιμή μετά την αφαίρεση είναι μικρότερη ή ίση με το μηδέν, η διόρθωση είναι <strong>0.0 U</strong>.
+            </p>
+            <form onsubmit="saveCorrectionSettings(event)" class="space-y-3.5">
+                <div>
+                    <label for="correction-subtract-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Αφαίρεση από το σάκχαρο (mg/dL) <span class="text-slate-400 font-normal">(προεπιλογή 100)</span>
+                    </label>
+                    <input type="number" id="correction-subtract-input" min="0" max="400" step="1" required
+                        oninput="updateCorrectionPreviewInModal()"
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+                <div>
+                    <label for="correction-divisor-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Διαίρεση <span class="text-slate-400 font-normal">(προεπιλογή 150)</span>
+                    </label>
+                    <input type="number" id="correction-divisor-input" min="1" max="500" step="1" required
+                        oninput="updateCorrectionPreviewInModal()"
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+                <div id="correction-example-preview" class="bg-rose-50 border border-rose-200/80 rounded-xl px-3.5 py-2.5 text-xs text-rose-900">
+                    Παράδειγμα (274 mg/dL): (274 - 100) ÷ 150 = <strong>1.2 U</strong>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeCorrectionModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Ακύρωση</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Αποθήκευση</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Sign In & Κοινόχρηστου Λογαριασμού (2 Κινητά) -->
+    <div id="share-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket text-cyan-700"></i>
+                    <span>Sign In με Κοινό Λογαριασμό</span>
+                </h3>
+                <button type="button" onclick="closeShareModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Συνδεθείτε και στα δύο κινητά με τον <strong>ίδιο κοινό λογαριασμό</strong> (email & κωδικό/κωδικό κοινού χώρου) ώστε να βλέπετε και οι δύο τα ίδια στοιχεία και το ίδιο ιστορικό σε πραγματικό χρόνο.
+            </p>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Συνδεδεμένος Λογαριασμός / ID</div>
+                <div id="current-user-id-display" class="text-xs font-mono text-slate-700 break-all">Σύνδεση...</div>
+                <div id="shared-sync-status" class="text-xs font-semibold text-amber-700">Κατάσταση: Δεν έχετε κάνει Sign In σε κοινό λογαριασμό</div>
+            </div>
+
+            <form onsubmit="saveSharedRoom(event)" class="space-y-3">
+                <div>
+                    <label for="shared-account-email-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Κοινό Email Λογαριασμού
+                    </label>
+                    <input type="email" id="shared-account-email-input" placeholder="π.χ. oikogeneia.diavitis@gmail.com"
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                </div>
+
+                <div>
+                    <label for="shared-room-code-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Κωδικός Κοινού Χώρου / Λογαριασμού
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="shared-room-code-input" placeholder="π.χ. diavitis-zeygari-2026"
+                            class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                        <button type="button" onclick="generateRandomRoomCode()"
+                            class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl transition cursor-pointer" title="Δημιουργία τυχαίου κωδικού">
+                            Τυχαίος
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <button type="button" onclick="disconnectSharedRoom()"
+                        class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-2.5 py-2 rounded-lg hover:bg-rose-50 transition cursor-pointer">
+                        Sign Out / Αποσύνδεση
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeShareModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Κλείσιμο</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 text-white cursor-pointer">Sign In & Συγχρονισμός</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Λήψης / Εγκατάστασης ως App -->
+    <div id="install-app-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button text-cyan-700"></i>
+                    <span>Λήψη & Εγκατάσταση ως App</span>
+                </h3>
+                <button type="button" onclick="closeInstallModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Μπορείς να προσθέσεις την εφαρμογή στην αρχική οθόνη του κινητού σου ώστε να ανοίγει σαν κανονικό app, ή να κατεβάσεις το αυτοτελές αρχείο <strong>.html</strong> για αποθήκευση/μεταφορά.
+            </p>
+
+            <div class="space-y-2.5 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                <div><strong>Android (Chrome):</strong> Πάτα τις <strong>3 τελείες (⋮)</strong> πάνω δεξιά → <em>«Εγκατάσταση εφαρμογής»</em> ή <em>«Προσθήκη στην αρχική οθόνη»</em>.</div>
+                <div><strong>iPhone / iPad (Safari):</strong> Πάτα το κουμπί <strong>Κοινή χρήση (τετράγωνο με βέλος)</strong> → <em>«Προσθήκη στην Οθόνη Αφετηρίας»</em>.</div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button type="button" onclick="downloadStandaloneHTML()"
+                    class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+                    <i class="fa-solid fa-file-code"></i>
+                    <span>Λήψη αρχείου (.html)</span>
+                </button>
+                <button type="button" onclick="closeInstallModal()"
+                    class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-cyan-700 hover:bg-cyan-800 text-white cursor-pointer">
+                    Κατάλαβα
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCM0FeGJQwJmH_RBZwVHCMoWZ43drwbUEY",
+            authDomain: "diavitis-app.firebaseapp.com",
+            projectId: "diavitis-app",
+            storageBucket: "diavitis-app.firebasestorage.app",
+            messagingSenderId: "581012057947",
+            appId: "1:581012057947:web:28b01d2af4eae08c73747e",
+            measurementId: "G-9R8SG1BJNV"
+        };
+
+        const SHARED_ROOM_STORAGE_KEY = 'diabetes_tracker_shared_room_v1';
+        const SHARED_EMAIL_STORAGE_KEY = 'diabetes_tracker_shared_email_v1';
+
+        let firebaseDb = null;
+        let firebaseAuth = null;
+        let currentUser = null;
+        let activeSharedRoom = '';
+        let activeSharedEmail = '';
+        let unsubscribeSharedDoc = null;
+        let isApplyingRemoteSync = false;
+
+        function sanitizeRoomCode(raw) {
+            return String(raw || '')
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9-_]/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '')
+                .slice(0, 48);
+        }
+
+        function deriveRoomFromEmailAndCode(emailRaw, codeRaw) {
+            const cleanCode = sanitizeRoomCode(codeRaw);
+            const cleanEmail = String(emailRaw || '').trim().toLowerCase();
+            if (cleanCode && cleanEmail) {
+                return sanitizeRoomCode(`${cleanEmail}-${cleanCode}`);
+            }
+            if (cleanCode) return cleanCode;
+            if (cleanEmail) return sanitizeRoomCode(`acct-${cleanEmail}`);
+            return '';
+        }
+
+        function updateUserIdAndSyncBadge() {
+            const uidEl = document.getElementById('current-user-id-display');
+            const statusEl = document.getElementById('shared-sync-status');
+            const badgeEl = document.getElementById('shared-room-badge');
+
+            if (uidEl) {
+                const authUid = currentUser?.uid || 'Σύνδεση...';
+                uidEl.textContent = activeSharedEmail ? `${activeSharedEmail} · ID: ${authUid}` : authUid;
+            }
+
+            if (activeSharedRoom) {
+                if (badgeEl) badgeEl.textContent = activeSharedEmail ? `Sign In: ${activeSharedEmail}` : `Κοινό: ${activeSharedRoom}`;
+                if (statusEl) {
+                    statusEl.textContent = currentUser
+                        ? `Live συγχρονισμός ενεργός${activeSharedEmail ? ` (${activeSharedEmail})` : ''} · Χώρος «${activeSharedRoom}»`
+                        : `Αποθηκεύτηκε ο κοινός λογαριασμός · Αναμονή σύνδεσης Firebase Auth`;
+                    statusEl.className = currentUser ? 'text-xs font-semibold text-emerald-700' : 'text-xs font-semibold text-amber-700';
+                }
+            } else {
+                if (badgeEl) badgeEl.textContent = 'Sign In / Κοινό';
+                if (statusEl) {
+                    statusEl.textContent = 'Κατάσταση: Δεν έχετε κάνει Sign In σε κοινό λογαριασμό (τοπική λειτουργία)';
+                    statusEl.className = 'text-xs font-semibold text-amber-700';
+                }
+            }
+        }
+
+        function getSharedRoomDocRef() {
+            if (!firebaseDb || !activeSharedRoom) return null;
+            return doc(firebaseDb, 'diavitis_shared_rooms', activeSharedRoom);
+        }
+
+        async function pushStateToSharedRoom() {
+            if (isApplyingRemoteSync) return;
+            if (!currentUser || !activeSharedRoom || !firebaseDb) return;
+
+            const ref = getSharedRoomDocRef();
+            if (!ref) return;
+
+            try {
+                await setDoc(ref, {
+                    roomCode: activeSharedRoom,
+                    accountEmail: activeSharedEmail || '',
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: currentUser.uid,
+                    dailyCarbGoal: Number(window.dailyCarbGoal) || 180,
+                    insulinRatios: window.insulinRatios || { morning: 17, noon: 23, evening: 20 },
+                    glucoseCorrection: window.glucoseCorrection || { subtract: 100, divisor: 150 },
+                    customFavorites: Array.isArray(window.customFavorites) ? window.customFavorites : [],
+                    appData: window.appData || {}
+                }, { merge: true });
+            } catch (err) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Δεν έγινε αποστολή αλλαγής στο Firebase. Ελέγξτε Firestore/Auth.', 'error');
+                }
+            }
+        }
+
+        function subscribeToSharedRoom() {
+            if (unsubscribeSharedDoc) {
+                unsubscribeSharedDoc();
+                unsubscribeSharedDoc = null;
+            }
+
+            updateUserIdAndSyncBadge();
+
+            if (!activeSharedRoom || !firebaseDb || !currentUser) return;
+
+            const ref = getSharedRoomDocRef();
+            if (!ref) return;
+
+            unsubscribeSharedDoc = onSnapshot(ref, (snap) => {
+                if (!snap.exists()) {
+                    pushStateToSharedRoom();
+                    return;
+                }
+                const data = snap.data() || {};
+                isApplyingRemoteSync = true;
+                try {
+                    if (data.appData && typeof data.appData === 'object') window.appData = data.appData;
+                    if (Array.isArray(data.customFavorites)) window.customFavorites = data.customFavorites;
+                    if (Number(data.dailyCarbGoal) > 0) window.dailyCarbGoal = Number(data.dailyCarbGoal);
+                    if (data.insulinRatios && typeof data.insulinRatios === 'object') {
+                        window.insulinRatios = {
+                            morning: Number(data.insulinRatios.morning) > 0 ? Number(data.insulinRatios.morning) : 17,
+                            noon: Number(data.insulinRatios.noon) > 0 ? Number(data.insulinRatios.noon) : 23,
+                            evening: Number(data.insulinRatios.evening) > 0 ? Number(data.insulinRatios.evening) : 20
+                        };
+                    }
+                    if (data.glucoseCorrection && typeof data.glucoseCorrection === 'object') {
+                        window.glucoseCorrection = {
+                            subtract: Number(data.glucoseCorrection.subtract) >= 0 ? Number(data.glucoseCorrection.subtract) : 100,
+                            divisor: Number(data.glucoseCorrection.divisor) > 0 ? Number(data.glucoseCorrection.divisor) : 150
+                        };
+                    }
+
+                    if (typeof window.saveToStorage === 'function') window.saveToStorage(true);
+                    if (typeof window.renderFavoritesChips === 'function') window.renderFavoritesChips();
+                    if (typeof window.updateGoalDisplays === 'function') window.updateGoalDisplays();
+                    if (typeof window.updateRatioDisplays === 'function') window.updateRatioDisplays();
+                    if (typeof window.updateCorrectionDisplays === 'function') window.updateCorrectionDisplays();
+                    if (typeof window.updateQuickDoseCalculators === 'function') window.updateQuickDoseCalculators();
+                    if (typeof window.renderDayView === 'function') window.renderDayView();
+                    if (typeof window.renderWeeklyChart === 'function') window.renderWeeklyChart();
+                } finally {
+                    isApplyingRemoteSync = false;
+                }
+            }, (error) => {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Σφάλμα συγχρονισμού Firebase.', 'error');
+                }
+            });
+        }
+
+        window.onLocalDataSaved = function() {
+            pushStateToSharedRoom();
+        };
+
+        window.openShareModal = function() {
+            const emailInput = document.getElementById('shared-account-email-input');
+            const codeInput = document.getElementById('shared-room-code-input');
+            if (emailInput) emailInput.value = activeSharedEmail;
+            if (codeInput) codeInput.value = activeSharedRoom;
+            updateUserIdAndSyncBadge();
+            document.getElementById('share-modal')?.classList.remove('hidden');
+        };
+
+        window.closeShareModal = function() {
+            document.getElementById('share-modal')?.classList.add('hidden');
+        };
+
+        window.generateRandomRoomCode = function() {
+            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+            let code = 'diavitis-';
+            for (let i = 0; i < 6; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            const input = document.getElementById('shared-room-code-input');
+            if (input) input.value = code;
+        };
+
+        window.saveSharedRoom = function(event) {
+            event.preventDefault();
+            const emailInput = document.getElementById('shared-account-email-input');
+            const codeInput = document.getElementById('shared-room-code-input');
+
+            const email = String(emailInput?.value || '').trim().toLowerCase();
+            const rawCode = String(codeInput?.value || '').trim();
+            const derivedRoom = deriveRoomFromEmailAndCode(email, rawCode);
+
+            if (!derivedRoom) {
+                window.showToast('Γράψε κοινό email ή κωδικό κοινού λογαριασμού για Sign In.', 'error');
+                return;
+            }
+
+            activeSharedEmail = email;
+            activeSharedRoom = derivedRoom;
+            try {
+                localStorage.setItem(SHARED_ROOM_STORAGE_KEY, activeSharedRoom);
+                if (activeSharedEmail) localStorage.setItem(SHARED_EMAIL_STORAGE_KEY, activeSharedEmail);
+                else localStorage.removeItem(SHARED_EMAIL_STORAGE_KEY);
+            } catch (e) {}
+
+            subscribeToSharedRoom();
+            pushStateToSharedRoom();
+            window.closeShareModal();
+            window.showToast(`Έγινε Sign In στον κοινό λογαριασμό (${activeSharedEmail || activeSharedRoom}).`, 'success');
+        };
+
+        window.disconnectSharedRoom = function() {
+            activeSharedRoom = '';
+            activeSharedEmail = '';
+            try {
+                localStorage.removeItem(SHARED_ROOM_STORAGE_KEY);
+                localStorage.removeItem(SHARED_EMAIL_STORAGE_KEY);
+            } catch (e) {}
+            if (unsubscribeSharedDoc) {
+                unsubscribeSharedDoc();
+                unsubscribeSharedDoc = null;
+            }
+            const emailInput = document.getElementById('shared-account-email-input');
+            const codeInput = document.getElementById('shared-room-code-input');
+            if (emailInput) emailInput.value = '';
+            if (codeInput) codeInput.value = '';
+            updateUserIdAndSyncBadge();
+            window.closeShareModal();
+            window.showToast('Αποσυνδέθηκε από τον κοινό λογαριασμό.', 'info');
+        };
+
+        async function initFirebaseSync() {
+            try {
+                activeSharedRoom = sanitizeRoomCode(localStorage.getItem(SHARED_ROOM_STORAGE_KEY) || '');
+                activeSharedEmail = String(localStorage.getItem(SHARED_EMAIL_STORAGE_KEY) || '').trim().toLowerCase();
+            } catch (e) {
+                activeSharedRoom = '';
+                activeSharedEmail = '';
+            }
+
+            try {
+                const fbApp = initializeApp(firebaseConfig);
+                firebaseAuth = getAuth(fbApp);
+                firebaseDb = getFirestore(fbApp);
+
+                onAuthStateChanged(firebaseAuth, (user) => {
+                    currentUser = user || null;
+                    updateUserIdAndSyncBadge();
+                    if (currentUser && activeSharedRoom) {
+                        subscribeToSharedRoom();
+                    }
+                });
+
+                await signInAnonymously(firebaseAuth);
+            } catch (err) {
+                updateUserIdAndSyncBadge();
+            }
+        }
+
+        initFirebaseSync();
+    </script>
+
+    <script>
+        const STORAGE_KEY = 'diabetes_tracker_v1';
+        const FAVORITES_STORAGE_KEY = 'diabetes_tracker_favorites_v1';
+        const RATIOS_STORAGE_KEY = 'diabetes_tracker_insulin_ratios_v1';
+        const CORRECTION_STORAGE_KEY = 'diabetes_tracker_glucose_correction_v1';
+        const GOAL_STORAGE_KEY = 'diabetes_tracker_carb_goal_v1';
+
+        const DEFAULT_INSULIN_RATIOS = {
+            morning: 17,
+            noon: 23,
+            evening: 20
+        };
+
+        const DEFAULT_GLUCOSE_CORRECTION = {
+            subtract: 100,
+            divisor: 150
+        };
+
+        const FOOD_DATABASE = [
+            { keywords: ['ψωμι', 'ψωμί', 'φετα ψωμι', 'φέτα ψωμί', 'ψωμάκι'], unitName: 'φέτα ψωμί (~30g)', carbsPerUnit: 15, fiberPerUnit: 1.2, gi: 70 },
+            { keywords: ['ολικη', 'ολικής', 'μαυρο ψωμι', 'μαύρο ψωμί'], unitName: 'φέτα ψωμί ολικής (~30g)', carbsPerUnit: 13, fiberPerUnit: 2.2, gi: 53 },
+            { keywords: ['ρυζι', 'ρύζι', 'πιλαφι', 'πιλάφι'], unitName: 'μερίδα ρύζι (~150g μαγειρεμένο)', carbsPerUnit: 42, fiberPerUnit: 0.6, gi: 72 },
+            { keywords: ['μακαρονια', 'μακαρόνια', 'ζυμαρικα', 'ζυμαρικά', 'σπαγγετι', 'σπαγγέτι'], unitName: 'μερίδα ζυμαρικά (~160g μαγειρεμένα)', carbsPerUnit: 45, fiberPerUnit: 2.5, gi: 55 },
+            { keywords: ['φακεσ', 'φακές'], unitName: 'πιάτο φακές (~240g)', carbsPerUnit: 36, fiberPerUnit: 11, gi: 29 },
+            { keywords: ['ρεβιθια', 'ρεβίθια'], unitName: 'πιάτο ρεβίθια (~240g)', carbsPerUnit: 40, fiberPerUnit: 10, gi: 33 },
+            { keywords: ['φασολακια', 'φασολάκια'], unitName: 'μερίδα φασολάκια (~220g)', carbsPerUnit: 16, fiberPerUnit: 6, gi: 35 },
+            { keywords: ['πατατα', 'πατάτα', 'πατατεσ', 'πατάτες', 'πουρε', 'πουρές'], unitName: 'μέτρια πατάτα / μερίδα (~150g)', carbsPerUnit: 28, fiberPerUnit: 2.5, gi: 78 },
+            { keywords: ['γιαουρτι', 'γιαούρτι'], unitName: 'κεσεδάκι γιαούρτι (~200g)', carbsPerUnit: 10, fiberPerUnit: 0, gi: 35 },
+            { keywords: ['γαλα', 'γάλα'], unitName: 'ποτήρι γάλα (250ml)', carbsPerUnit: 12.5, fiberPerUnit: 0, gi: 32 },
+            { keywords: ['μηλο', 'μήλο'], unitName: 'μέτριο μήλο', carbsPerUnit: 21, fiberPerUnit: 3.5, gi: 36 },
+            { keywords: ['μπανανα', 'μπανάνα'], unitName: 'μέτρια μπανάνα', carbsPerUnit: 27, fiberPerUnit: 3.1, gi: 51 },
+            { keywords: ['πορτοκαλι', 'πορτοκάλι', 'μανταρινι', 'μανταρίνι'], unitName: 'μέτριο πορτοκάλι', carbsPerUnit: 15, fiberPerUnit: 3.0, gi: 43 },
+            { keywords: ['αυγο', 'αυγά', 'αυγό', 'ομελετα', 'ομελέτα'], unitName: 'αυγό', carbsPerUnit: 0.6, fiberPerUnit: 0, gi: 0 },
+            { keywords: ['κοτοπουλο', 'κοτόπουλο'], unitName: 'μερίδα κοτόπουλο (~150g)', carbsPerUnit: 0, fiberPerUnit: 0, gi: 0 },
+            { keywords: ['ψαρι', 'ψάρι', 'σολομοσ', 'σολομός', 'τονοσ', 'τόνος'], unitName: 'μερίδα ψάρι (~150g)', carbsPerUnit: 0, fiberPerUnit: 0, gi: 0 },
+            { keywords: ['σαλατα', 'σαλάτα', 'αγγουρι', 'αγγούρι', 'ντοματα', 'ντομάτα', 'μαρουλι', 'μαρούλι'], unitName: 'μερίδα σαλάτα', carbsPerUnit: 6, fiberPerUnit: 2.5, gi: 15 },
+            { keywords: ['βρωμη', 'βρώμη', 'κουακερ', 'κουάκερ'], unitName: 'μερίδα βρώμη (~40g νιφάδες)', carbsPerUnit: 26, fiberPerUnit: 4, gi: 55 },
+            { keywords: ['φρυγανια', 'φρυγανιές', 'παξιμαδι', 'παξιμάδι', 'κριτσινι', 'κριτσίνια'], unitName: 'τεμάχιο/φέτα (~20g)', carbsPerUnit: 14, fiberPerUnit: 1.2, gi: 65 },
+            { keywords: ['τυρι', 'τυρί', 'φετα', 'φέτα'], unitName: 'μερίδα τυρί (~40g)', carbsPerUnit: 0.5, fiberPerUnit: 0, gi: 0 },
+            { keywords: ['ξηροι καρποι', 'ξηροί καρποί', 'αμυγδαλα', 'αμύγδαλα', 'καρυδια', 'καρύδια'], unitName: 'χούφτα ξηροί καρποί (~30g)', carbsPerUnit: 5, fiberPerUnit: 2.5, gi: 15 },
+            { keywords: ['πιτα', 'πίτα', 'σουβλακι', 'σουβλάκι', 'τυροπιτα', 'τυρόπιτα'], unitName: 'τεμάχιο/μερίδα', carbsPerUnit: 34, fiberPerUnit: 1.5, gi: 68 }
+        ];
+
+        const QUICK_FOODS = [
+            { name: '1 φέτα ψωμί ολικής', carbs: 13, fiber: 2.2, gi: 53 },
+            { name: '1 μερίδα ρύζι', carbs: 42, fiber: 0.6, gi: 72 },
+            { name: '1 πιάτο φακές', carbs: 36, fiber: 11, gi: 29 },
+            { name: '1 γιαούρτι (200g)', carbs: 10, fiber: 0, gi: 35 },
+            { name: '1 μήλο', carbs: 21, fiber: 3.5, gi: 36 },
+            { name: '2 αυγά', carbs: 1.2, fiber: 0, gi: 0 },
+            { name: 'Σαλάτα λαχανικών', carbs: 6, fiber: 2.5, gi: 15 }
+        ];
+
+        let appData = {};
+        let customFavorites = [];
+        let dailyCarbGoal = 180;
+        let insulinRatios = { ...DEFAULT_INSULIN_RATIOS };
+        let glucoseCorrection = { ...DEFAULT_GLUCOSE_CORRECTION };
+        let currentDateStr = getLocalDateString(new Date());
+        let weeklyChartInstance = null;
+
+        function getLocalDateString(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getCurrentTimeString() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            return `${h}:${min}`;
+        }
+
+        function formatGreekDate(dateStr) {
+            const parts = String(dateStr || '').split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return dateStr || '';
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            const formatted = d.toLocaleDateString('el-GR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') appData = parsed;
+                }
+            } catch (e) { appData = {}; }
+
+            try {
+                const favRaw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+                if (favRaw) {
+                    const parsedFav = JSON.parse(favRaw);
+                    if (Array.isArray(parsedFav)) customFavorites = parsedFav;
+                }
+            } catch (e) { customFavorites = []; }
+
+            try {
+                const ratioRaw = localStorage.getItem(RATIOS_STORAGE_KEY);
+                if (ratioRaw) {
+                    const parsedRatio = JSON.parse(ratioRaw);
+                    if (parsedRatio && typeof parsedRatio === 'object') {
+                        insulinRatios = {
+                            morning: Number(parsedRatio.morning) > 0 ? Number(parsedRatio.morning) : DEFAULT_INSULIN_RATIOS.morning,
+                            noon: Number(parsedRatio.noon) > 0 ? Number(parsedRatio.noon) : DEFAULT_INSULIN_RATIOS.noon,
+                            evening: Number(parsedRatio.evening) > 0 ? Number(parsedRatio.evening) : DEFAULT_INSULIN_RATIOS.evening
+                        };
+                    }
+                }
+            } catch (e) { insulinRatios = { ...DEFAULT_INSULIN_RATIOS }; }
+
+            try {
+                const corrRaw = localStorage.getItem(CORRECTION_STORAGE_KEY);
+                if (corrRaw) {
+                    const parsedCorr = JSON.parse(corrRaw);
+                    if (parsedCorr && typeof parsedCorr === 'object') {
+                        glucoseCorrection = {
+                            subtract: Number(parsedCorr.subtract) >= 0 ? Number(parsedCorr.subtract) : DEFAULT_GLUCOSE_CORRECTION.subtract,
+                            divisor: Number(parsedCorr.divisor) > 0 ? Number(parsedCorr.divisor) : DEFAULT_GLUCOSE_CORRECTION.divisor
+                        };
+                    }
+                }
+            } catch (e) { glucoseCorrection = { ...DEFAULT_GLUCOSE_CORRECTION }; }
+
+            try {
+                const goalRaw = localStorage.getItem(GOAL_STORAGE_KEY);
+                if (goalRaw) {
+                    const parsedGoal = parseInt(goalRaw, 10);
+                    if (!isNaN(parsedGoal) && parsedGoal >= 20) dailyCarbGoal = parsedGoal;
+                }
+            } catch (e) {}
+        }
+
+        function saveToStorage(skipSyncPush = false) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(customFavorites));
+                localStorage.setItem(RATIOS_STORAGE_KEY, JSON.stringify(insulinRatios));
+                localStorage.setItem(CORRECTION_STORAGE_KEY, JSON.stringify(glucoseCorrection));
+                localStorage.setItem(GOAL_STORAGE_KEY, String(dailyCarbGoal));
+            } catch (e) {
+                showToast("Δεν ήταν δυνατή η αποθήκευση στη μνήμη του browser.", "error");
+            }
+            if (!skipSyncPush && typeof window.onLocalDataSaved === 'function') {
+                window.onLocalDataSaved();
+            }
+        }
+
+        function ensureDayRecord(dateStr) {
+            if (!appData[dateStr] || typeof appData[dateStr] !== 'object') {
+                appData[dateStr] = { meals: [], glucose: [], actualInsulin: [], note: '' };
+            }
+            if (!Array.isArray(appData[dateStr].meals)) appData[dateStr].meals = [];
+            if (!Array.isArray(appData[dateStr].glucose)) appData[dateStr].glucose = [];
+            if (!Array.isArray(appData[dateStr].actualInsulin)) appData[dateStr].actualInsulin = [];
+            if (typeof appData[dateStr].note !== 'string') appData[dateStr].note = '';
+            return appData[dateStr];
+        }
+
+        function setDefaultMealTimeAndCategory() {
+            const now = new Date();
+            const h = now.getHours();
+            const timeStr = getCurrentTimeString();
+
+            let defaultCategory = 'Σνακ';
+            if (h >= 6 && h < 11) defaultCategory = 'Πρωινό';
+            else if (h >= 12 && h < 16) defaultCategory = 'Μεσημεριανό';
+            else if (h >= 18 && h < 23) defaultCategory = 'Βραδινό';
+
+            const mealTimeEl = document.getElementById('meal-time');
+            const manualTimeEl = document.getElementById('manual-time');
+            const mealCatEl = document.getElementById('meal-category');
+            const manualCatEl = document.getElementById('manual-category');
+
+            if (mealTimeEl) mealTimeEl.value = timeStr;
+            if (manualTimeEl) manualTimeEl.value = timeStr;
+            if (mealCatEl) mealCatEl.value = defaultCategory;
+            if (manualCatEl) manualCatEl.value = defaultCategory;
+        }
+
+        function setDefaultGlucoseTime() {
+            const timeInput = document.getElementById('glucose-time');
+            if (timeInput) timeInput.value = getCurrentTimeString();
+        }
+
+        function setDefaultActualInsulinTime() {
+            const timeInput = document.getElementById('actual-insulin-time');
+            if (timeInput) timeInput.value = getCurrentTimeString();
+        }
+
+        function getTimePeriodInfo(timeStr, category) {
+            let hour = null;
+            if (typeof timeStr === 'string' && timeStr.includes(':')) {
+                const parsedH = parseInt(timeStr.split(':')[0], 10);
+                if (!isNaN(parsedH) && parsedH >= 0 && parsedH <= 23) hour = parsedH;
+            }
+            if (hour === null) {
+                if (category === 'Πρωινό') hour = 9;
+                else if (category === 'Μεσημεριανό') hour = 14;
+                else if (category === 'Βραδινό') hour = 20;
+                else hour = 14;
+            }
+            if (hour < 12) return { key: 'morning', label: 'Πρωί', divisor: insulinRatios.morning };
+            if (hour < 18) return { key: 'noon', label: 'Μεσημέρι', divisor: insulinRatios.noon };
+            return { key: 'evening', label: 'Βράδυ', divisor: insulinRatios.evening };
+        }
+
+        function calculateInsulinUnits(carbs, timeStr, category) {
+            const safeCarbs = Math.max(0, Number(carbs) || 0);
+            const period = getTimePeriodInfo(timeStr, category);
+            const divisor = period.divisor > 0 ? period.divisor : 20;
+            const units = Math.round((safeCarbs / divisor) * 10) / 10;
+            return { units, periodLabel: period.label, divisor };
+        }
+
+        function calculateGlucoseCorrection(glucoseValue) {
+            const val = Number(glucoseValue);
+            const sub = Number(glucoseCorrection.subtract) || 0;
+            const div = Number(glucoseCorrection.divisor) > 0 ? Number(glucoseCorrection.divisor) : 150;
+            if (isNaN(val)) return { units: 0, formulaText: `(0 - ${sub}) ÷ ${div}` };
+            const raw = (val - sub) / div;
+            const units = raw > 0 ? Math.round(raw * 10) / 10 : 0;
+            return { units, formulaText: `(${val} - ${sub}) ÷ ${div}` };
+        }
+
+        function updateRatioDisplays() {
+            const mEl = document.getElementById('ratio-morning-input');
+            const nEl = document.getElementById('ratio-noon-input');
+            const eEl = document.getElementById('ratio-evening-input');
+            if (mEl) mEl.value = insulinRatios.morning;
+            if (nEl) nEl.value = insulinRatios.noon;
+            if (eEl) eEl.value = insulinRatios.evening;
+            updateMealDosePreview();
+            updateQuickDoseCalculators();
+        }
+
+        function updateCorrectionDisplays() {
+            const subEl = document.getElementById('correction-subtract-input');
+            const divEl = document.getElementById('correction-divisor-input');
+            const ruleEl = document.getElementById('quick-calc-glucose-rule');
+            if (subEl) subEl.value = glucoseCorrection.subtract;
+            if (divEl) divEl.value = glucoseCorrection.divisor;
+            if (ruleEl) ruleEl.textContent = `-${glucoseCorrection.subtract} ÷ ${glucoseCorrection.divisor}`;
+            updateCorrectionPreviewInModal();
+            updateQuickDoseCalculators();
+        }
+
+        function updateCorrectionPreviewInModal() {
+            const subInput = document.getElementById('correction-subtract-input');
+            const divInput = document.getElementById('correction-divisor-input');
+            const previewEl = document.getElementById('correction-example-preview');
+            if (!subInput || !divInput || !previewEl) return;
+
+            const sub = Math.max(0, Number(subInput.value) || 0);
+            const div = Math.max(1, Number(divInput.value) || 150);
+            const sample = 274;
+            const raw = (sample - sub) / div;
+            const units = raw > 0 ? (Math.round(raw * 10) / 10).toFixed(1) : '0.0';
+            previewEl.innerHTML = `Παράδειγμα (${sample} mg/dL): (${sample} - ${sub}) ÷ ${div} = <strong>${units} U</strong>`;
+        }
+
+        function updateQuickDoseCalculators() {
+            const periodSelect = document.getElementById('quick-calc-period');
+            const carbsInput = document.getElementById('quick-calc-carbs');
+            const carbsFormulaEl = document.getElementById('quick-calc-carbs-formula');
+            const carbsResultEl = document.getElementById('quick-calc-carbs-result');
+
+            const glucoseInput = document.getElementById('quick-calc-glucose');
+            const glucoseFormulaEl = document.getElementById('quick-calc-glucose-formula');
+            const glucoseResultEl = document.getElementById('quick-calc-glucose-result');
+
+            const totalFormulaEl = document.getElementById('quick-calc-total-formula');
+            const totalResultEl = document.getElementById('quick-calc-total-result');
+
+            const periodKey = periodSelect ? periodSelect.value : 'morning';
+            const divisor = periodKey === 'noon'
+                ? insulinRatios.noon
+                : periodKey === 'evening'
+                    ? insulinRatios.evening
+                    : insulinRatios.morning;
+
+            const carbsVal = parseFloat(carbsInput?.value);
+            let carbsUnits = 0;
+            if (!isNaN(carbsVal) && carbsVal > 0) {
+                carbsUnits = Math.round((carbsVal / divisor) * 10) / 10;
+                if (carbsFormulaEl) carbsFormulaEl.textContent = `${carbsVal} ÷ ${divisor}`;
+            } else if (carbsFormulaEl) {
+                carbsFormulaEl.textContent = `0 ÷ ${divisor}`;
+            }
+            if (carbsResultEl) carbsResultEl.textContent = `${carbsUnits.toFixed(1)} U`;
+
+            const glucoseVal = parseFloat(glucoseInput?.value);
+            let glucoseUnits = 0;
+            if (!isNaN(glucoseVal) && glucoseVal > 0) {
+                const corr = calculateGlucoseCorrection(glucoseVal);
+                glucoseUnits = corr.units;
+                if (glucoseFormulaEl) glucoseFormulaEl.textContent = corr.formulaText;
+            } else if (glucoseFormulaEl) {
+                glucoseFormulaEl.textContent = `(0 - ${glucoseCorrection.subtract}) ÷ ${glucoseCorrection.divisor}`;
+            }
+            if (glucoseResultEl) glucoseResultEl.textContent = `${glucoseUnits.toFixed(1)} U`;
+
+            const combinedUnits = Math.round((carbsUnits + glucoseUnits) * 10) / 10;
+            if (totalResultEl) totalResultEl.textContent = `${combinedUnits.toFixed(1)} U`;
+            if (totalFormulaEl) {
+                totalFormulaEl.innerHTML = `
+                    <i class="fa-solid fa-plus-minus text-cyan-600"></i>
+                    <span>Σύνολο και των 2 (${carbsUnits.toFixed(1)} + ${glucoseUnits.toFixed(1)}):</span>
+                `;
+            }
+        }
+
+        function transferQuickCarbsToMeal() {
+            const carbsInput = document.getElementById('quick-calc-carbs');
+            const val = parseFloat(carbsInput?.value);
+            if (isNaN(val) || val <= 0) {
+                showToast("Γράψε πρώτα γραμμάρια υδατανθράκων στον πρόχειρο υπολογιστή.", "info");
+                return;
+            }
+            const cleanCarbs = Math.round(val * 10) / 10;
+            setEntryMode('manual');
+            const manualCarbsInput = document.getElementById('manual-carbs');
+            const manualNameInput = document.getElementById('manual-food-name');
+            if (manualCarbsInput) {
+                manualCarbsInput.value = String(cleanCarbs);
+                if (manualNameInput && !manualNameInput.value.trim()) {
+                    manualNameInput.value = `Γεύμα (${cleanCarbs}g υδατ.)`;
+                }
+                updateMealDosePreview();
+                manualCarbsInput.focus();
+            }
+            showToast(`Μεταφέρθηκαν ${cleanCarbs}g στη φόρμα γεύματος.`, "success");
+        }
+
+        function openRatiosModal() {
+            updateRatioDisplays();
+            document.getElementById('ratios-modal').classList.remove('hidden');
+        }
+
+        function closeRatiosModal() {
+            document.getElementById('ratios-modal').classList.add('hidden');
+        }
+
+        function saveRatios(event) {
+            event.preventDefault();
+            const m = parseFloat(document.getElementById('ratio-morning-input').value);
+            const n = parseFloat(document.getElementById('ratio-noon-input').value);
+            const e = parseFloat(document.getElementById('ratio-evening-input').value);
+            if ([m, n, e].some(v => isNaN(v) || v <= 0)) {
+                showToast("Όλες οι διαιρέσεις πρέπει να είναι θετικοί αριθμοί.", "error");
+                return;
+            }
+            insulinRatios = { morning: m, noon: n, evening: e };
+            saveToStorage();
+            updateRatioDisplays();
+            closeRatiosModal();
+            renderDayView();
+            showToast("Οι διαιρέσεις ινσουλίνης ανά ζώνη ενημερώθηκαν.", "success");
+        }
+
+        function openCorrectionModal() {
+            updateCorrectionDisplays();
+            document.getElementById('correction-modal').classList.remove('hidden');
+        }
+
+        function closeCorrectionModal() {
+            document.getElementById('correction-modal').classList.add('hidden');
+        }
+
+        function saveCorrectionSettings(event) {
+            event.preventDefault();
+            const sub = parseFloat(document.getElementById('correction-subtract-input').value);
+            const div = parseFloat(document.getElementById('correction-divisor-input').value);
+            if (isNaN(sub) || sub < 0 || isNaN(div) || div <= 0) {
+                showToast("Βάλε έγκυρους αριθμούς για την αφαίρεση και τη διαίρεση.", "error");
+                return;
+            }
+            glucoseCorrection = { subtract: sub, divisor: div };
+            saveToStorage();
+            updateCorrectionDisplays();
+            closeCorrectionModal();
+            renderDayView();
+            showToast("Οι ρυθμίσεις διόρθωσης σακχάρου αποθηκεύτηκαν.", "success");
+        }
+
+        function setEntryMode(mode) {
+            const smartForm = document.getElementById('smart-food-form');
+            const manualForm = document.getElementById('manual-food-form');
+            const tabSmart = document.getElementById('tab-smart');
+            const tabManual = document.getElementById('tab-manual');
+
+            if (mode === 'smart') {
+                smartForm.classList.remove('hidden');
+                manualForm.classList.add('hidden');
+                tabSmart.className = 'py-2 px-3 rounded-lg bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+                tabManual.className = 'py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            } else {
+                manualForm.classList.remove('hidden');
+                smartForm.classList.add('hidden');
+                tabManual.className = 'py-2 px-3 rounded-lg bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+                tabSmart.className = 'py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            }
+            updateMealDosePreview();
+        }
+
+        function normalizeGreek(str) {
+            return String(str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/ς/g, 'σ');
+        }
+
+        function parseGreekNumber(token) {
+            if (!token) return null;
+            const cleaned = token.replace(',', '.').trim();
+            if (/^\d+(\.\d+)?$/.test(cleaned)) return parseFloat(cleaned);
+            const fractions = {
+                'μισο': 0.5, 'μισή': 0.5, 'μισος': 0.5, 'μισό': 0.5,
+                'ενα': 1, 'ένα': 1, 'μια': 1, 'μία': 1, 'ενας': 1, 'ένας': 1,
+                'δυο': 2, 'δύο': 2, 'τρια': 3, 'τρία': 3,
+                'τεσσερα': 4, 'τέσσερα': 4, 'τεσσερις': 4, 'τέσσερις': 4,
+                'πεντε': 5, 'πέντε': 5, 'εξι': 6, 'έξι': 6,
+                'επτα': 7, 'εφτα': 7, 'εφτά': 7, 'οκτω': 8, 'οχτω': 8, 'οχτώ': 8,
+                'εννεα': 9, 'εννια': 9, 'εννιά': 9, 'δεκα': 10, 'δέκα': 10
+            };
+            const norm = normalizeGreek(cleaned);
+            return fractions[norm] !== undefined ? fractions[norm] : null;
+        }
+
+        function estimateCarbsFromText(text) {
+            const rawText = String(text || '').trim();
+            if (!rawText) {
+                return {
+                    totalCarbs: 0, totalFiber: 0, avgGi: 0, gl: 0, items: [],
+                    advice: 'Γράψε ένα φαγητό για να δεις ανάλυση υδατανθράκων, φυτικών ινών και επίδρασης στο σάκχαρο.'
+                };
+            }
+
+            const segments = rawText
+                .split(/\s*(?:,|;|\+|\n|\bκαι\b|\bμε\b|\bμαζι\b|\bμαζί\b)\s*/i)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            const matchedItems = [];
+            let totalCarbs = 0;
+            let totalFiber = 0;
+            let weightedGiSum = 0;
+
+            for (const seg of segments) {
+                const normSeg = normalizeGreek(seg);
+                let foundFood = null;
+
+                for (const food of FOOD_DATABASE) {
+                    const hit = food.keywords.some(kw => {
+                        const nKw = normalizeGreek(kw);
+                        return new RegExp(`(^|[^a-z0-9])${nKw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(normSeg);
+                    });
+                    if (hit) { foundFood = food; break; }
+                }
+
+                if (!foundFood) continue;
+
+                let multiplier = 1;
+                const gramsMatch = normSeg.match(/(\d+(?:[.,]\d+)?)\s*(?:γρ|gr|g\b|γραμμαρια|γραμμάρια)/);
+                if (gramsMatch) {
+                    const grams = parseFloat(gramsMatch[1].replace(',', '.'));
+                    if (grams > 0) multiplier = grams / 100;
+                } else {
+                    const tokens = normSeg.split(/[\s()-]+/).filter(Boolean);
+                    for (let i = 0; i < tokens.length; i++) {
+                        const num = parseGreekNumber(tokens[i]);
+                        if (num !== null && num > 0 && num <= 50) {
+                            multiplier = num;
+                            if (tokens[i + 1] && ['και', 'μισο', 'μιση', 'μισό'].includes(tokens[i + 1])) {
+                                multiplier += 0.5;
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                const itemCarbs = Math.round(foundFood.carbsPerUnit * multiplier * 10) / 10;
+                const itemFiber = Math.round(foundFood.fiberPerUnit * multiplier * 10) / 10;
+
+                totalCarbs += itemCarbs;
+                totalFiber += itemFiber;
+                weightedGiSum += itemCarbs * foundFood.gi;
+
+                matchedItems.push({ label: `${seg} (${itemCarbs}g)`, carbs: itemCarbs, gi: foundFood.gi });
+            }
+
+            totalCarbs = Math.round(totalCarbs * 10) / 10;
+            totalFiber = Math.round(totalFiber * 10) / 10;
+            const avgGi = totalCarbs > 0 ? Math.round(weightedGiSum / totalCarbs) : 0;
+            const gl = Math.round((totalCarbs * avgGi) / 100);
+
+            let advice = '';
+            if (matchedItems.length === 0) {
+                advice = 'Δεν αναγνωρίστηκε συγκεκριμένο τρόφιμο από τη βάση. Μπορείς να δοκιμάσεις π.χ. «1 πιάτο φακές και 1 φέτα ψωμί» ή να πατήσεις «Χειροκίνητα Γραμμάρια».';
+            } else if (totalCarbs <= 15) {
+                advice = 'Μικρή ποσότητα υδατανθράκων — συνήθως ήπια επίδραση στο μεταγευματικό σάκχαρο.';
+            } else if (totalCarbs <= 45) {
+                advice = totalFiber >= 4
+                    ? 'Ισορροπημένο φορτίο με καλές φυτικές ίνες που βοηθούν στην ομαλότερη απορρόφηση.'
+                    : 'Μέτρια ποσότητα υδατανθράκων· ο συνδυασμός με πρωτεΐνη ή σαλάτα βοηθά στον έλεγχο.';
+            } else {
+                advice = 'Υψηλότερη ποσότητα υδατανθράκων — αξίζει προσοχή στην ποσότητα και έλεγχος σακχάρου ~2 ώρες μετά.';
+            }
+
+            return { totalCarbs, totalFiber, avgGi, gl, items: matchedItems, advice };
+        }
+
+        function getActiveMealContext() {
+            const isManual = !document.getElementById('manual-food-form').classList.contains('hidden');
+            const category = isManual
+                ? document.getElementById('manual-category')?.value
+                : document.getElementById('meal-category')?.value;
+            const time = isManual
+                ? document.getElementById('manual-time')?.value
+                : document.getElementById('meal-time')?.value;
+            return { isManual, category, time };
+        }
+
+        function updateMealDosePreview() {
+            const { isManual, category, time } = getActiveMealContext();
+            if (isManual) {
+                const carbs = parseFloat(document.getElementById('manual-carbs')?.value) || 0;
+                const dose = calculateInsulinUnits(carbs, time, category);
+                const labelEl = document.getElementById('manual-insulin-label');
+                const valEl = document.getElementById('manual-insulin-value');
+                if (labelEl) labelEl.textContent = `Εκτίμηση Ινσουλίνης (${dose.periodLabel} ÷${dose.divisor}):`;
+                if (valEl) valEl.textContent = `${dose.units.toFixed(1)} U`;
+            } else {
+                previewSmartCarbs();
+            }
+        }
+
+        function previewSmartCarbs() {
+            const text = document.getElementById('smart-food-input')?.value || '';
+            const res = estimateCarbsFromText(text);
+            const { category, time } = getActiveMealContext();
+            const dose = calculateInsulinUnits(res.totalCarbs, time, category);
+
+            const carbsEl = document.getElementById('preview-carbs-value');
+            const insLabelEl = document.getElementById('preview-insulin-label');
+            const insValEl = document.getElementById('preview-insulin-value');
+            const breakdownEl = document.getElementById('preview-breakdown');
+
+            if (carbsEl) carbsEl.textContent = `${res.totalCarbs}g`;
+            if (insLabelEl) insLabelEl.textContent = `Εκτίμηση Ινσουλίνης (${dose.periodLabel} ÷${dose.divisor}):`;
+            if (insValEl) insValEl.textContent = `${dose.units.toFixed(1)} U`;
+
+            if (!breakdownEl) return;
+            if (!text.trim()) {
+                breakdownEl.textContent = res.advice;
+                return;
+            }
+
+            const itemsStr = res.items.length > 0 ? `Αναγνώριση: ${res.items.map(i => i.label).join(', ')}. ` : '';
+            const statsStr = res.totalCarbs > 0 ? `Φυτικές ίνες: ~${res.totalFiber}g · Γλυκαιμικό φορτίο: ~${res.gl}. ` : '';
+            breakdownEl.innerHTML = `${itemsStr}${statsStr}<span class="text-slate-700 font-medium">${escapeHTML(res.advice)}</span>`;
+        }
+
+        function addMealToCurrentDay({ name, carbs, fiber = 0, gi = 45, category = 'Γεύμα', time = null, addToFav = false }) {
+            const dayRec = ensureDayRecord(currentDateStr);
+            const mealTime = time || getCurrentTimeString();
+            const cleanCarbs = Math.round(Math.max(0, Number(carbs) || 0) * 10) / 10;
+            const cleanFiber = Math.round(Math.max(0, Number(fiber) || 0) * 10) / 10;
+            const cleanGi = Math.max(0, Math.round(Number(gi) || 0));
+            const gl = Math.round((cleanCarbs * cleanGi) / 100);
+
+            dayRec.meals.push({
+                id: 'meal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name: String(name || '').trim() || 'Γεύμα',
+                carbs: cleanCarbs, fiber: cleanFiber, gi: cleanGi, gl, category, time: mealTime
+            });
+
+            if (addToFav) {
+                upsertFavorite({ name: String(name || '').trim() || 'Γεύμα', carbs: cleanCarbs, fiber: cleanFiber, gi: cleanGi || 45 });
+            }
+
+            saveToStorage();
+            renderDayView();
+            renderWeeklyChart();
+            showToast(`Προστέθηκε: ${name} (${cleanCarbs}g υδατ.)`, 'success');
+        }
+
+        function handleSmartFoodSubmit(event) {
+            event.preventDefault();
+            const inputEl = document.getElementById('smart-food-input');
+            const category = document.getElementById('meal-category').value;
+            const time = document.getElementById('meal-time').value;
+            const addToFav = Boolean(document.getElementById('smart-add-favorite')?.checked);
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            const est = estimateCarbsFromText(text);
+            addMealToCurrentDay({ name: text, carbs: est.totalCarbs, fiber: est.totalFiber, gi: est.avgGi || 45, category, time, addToFav });
+
+            inputEl.value = '';
+            const favCb = document.getElementById('smart-add-favorite');
+            if (favCb) favCb.checked = false;
+            previewSmartCarbs();
+        }
+
+        function handleManualFoodSubmit(event) {
+            event.preventDefault();
+            const nameEl = document.getElementById('manual-food-name');
+            const carbsEl = document.getElementById('manual-carbs');
+            const fiberEl = document.getElementById('manual-fiber');
+            const category = document.getElementById('manual-category').value;
+            const time = document.getElementById('manual-time').value;
+            const addToFav = Boolean(document.getElementById('manual-add-favorite')?.checked);
+
+            const name = nameEl.value.trim();
+            const carbs = parseFloat(carbsEl.value);
+            const fiber = parseFloat(fiberEl.value) || 0;
+            if (!name || isNaN(carbs) || carbs < 0) return;
+
+            addMealToCurrentDay({ name, carbs, fiber, gi: 45, category, time, addToFav });
+
+            nameEl.value = '';
+            carbsEl.value = '';
+            fiberEl.value = '';
+            const favCb = document.getElementById('manual-add-favorite');
+            if (favCb) favCb.checked = false;
+            updateMealDosePreview();
+        }
+
+        function upsertFavorite(favItem) {
+            const cleanName = String(favItem.name || '').trim();
+            if (!cleanName) return;
+            const normTarget = normalizeGreek(cleanName);
+            const existingIdx = customFavorites.findIndex(f => normalizeGreek(f.name) === normTarget);
+            const entry = {
+                id: existingIdx >= 0 ? customFavorites[existingIdx].id : ('fav_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+                name: cleanName,
+                carbs: Math.round(Math.max(0, Number(favItem.carbs) || 0) * 10) / 10,
+                fiber: Math.round(Math.max(0, Number(favItem.fiber) || 0) * 10) / 10,
+                gi: Math.max(0, Math.round(Number(favItem.gi) || 45))
+            };
+            if (existingIdx >= 0) customFavorites[existingIdx] = entry;
+            else customFavorites.unshift(entry);
+            saveToStorage();
+            renderFavoritesChips();
+            renderDayView();
+        }
+
+        function removeFavorite(favId, event) {
+            if (event) event.stopPropagation();
+            customFavorites = customFavorites.filter(f => f.id !== favId);
+            saveToStorage();
+            renderFavoritesChips();
+            renderDayView();
+            showToast("Αφαιρέθηκε από τα Αγαπημένα.", "info");
+        }
+
+        function toggleMealFavoriteById(mealId) {
+            const dayRec = ensureDayRecord(currentDateStr);
+            const meal = dayRec.meals.find(m => m.id === mealId);
+            if (!meal) return;
+
+            const normTarget = normalizeGreek(meal.name);
+            const existing = customFavorites.find(f => normalizeGreek(f.name) === normTarget);
+            if (existing) {
+                customFavorites = customFavorites.filter(f => f.id !== existing.id);
+                saveToStorage();
+                renderFavoritesChips();
+                renderDayView();
+                showToast(`Αφαιρέθηκε «${meal.name}» από τα Αγαπημένα.`, "info");
+            } else {
+                upsertFavorite({ name: meal.name, carbs: meal.carbs, fiber: meal.fiber || 0, gi: meal.gi || 45 });
+                showToast(`Προστέθηκε «${meal.name}» στα Αγαπημένα!`, "success");
+            }
+        }
+
+        function isMealInFavorites(mealName) {
+            const normTarget = normalizeGreek(mealName);
+            return customFavorites.some(f => normalizeGreek(f.name) === normTarget);
+        }
+
+        function toggleAddFavoriteForm() {
+            const form = document.getElementById('add-favorite-form');
+            if (!form) return;
+            form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) document.getElementById('new-fav-name')?.focus();
+        }
+
+        function handleAddFavoriteSubmit(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('new-fav-name');
+            const carbsInput = document.getElementById('new-fav-carbs');
+            const name = (nameInput?.value || '').trim();
+            const carbs = parseFloat(carbsInput?.value);
+            if (!name || isNaN(carbs) || carbs < 0) {
+                showToast("Συμπλήρωσε όνομα φαγητού και υδατάνθρακες.", "error");
+                return;
+            }
+            upsertFavorite({ name, carbs, fiber: 0, gi: 45 });
+            nameInput.value = '';
+            carbsInput.value = '';
+            document.getElementById('add-favorite-form')?.classList.add('hidden');
+            showToast(`Προστέθηκε «${name}» στα Αγαπημένα.`, "success");
+        }
+
+        function addFavoriteToCurrentDay(favId) {
+            const fav = customFavorites.find(f => f.id === favId);
+            if (!fav) return;
+            const category = document.getElementById('meal-category')?.value || 'Σνακ';
+            const time = document.getElementById('meal-time')?.value || getCurrentTimeString();
+            addMealToCurrentDay({ name: fav.name, carbs: fav.carbs, fiber: fav.fiber || 0, gi: fav.gi || 45, category, time, addToFav: false });
+        }
+
+        function renderFavoritesChips() {
+            const container = document.getElementById('favorite-chips');
+            if (!container) return;
+            if (!customFavorites.length) {
+                container.innerHTML = `<span class="text-xs text-slate-400 italic">Δεν έχεις ακόμη αγαπημένα. Πάτησε «Προσθήκη» ή το ★ σε ένα γεύμα.</span>`;
+                return;
+            }
+            container.innerHTML = customFavorites.map(fav => `
+                <div class="inline-flex items-center bg-amber-50 hover:bg-amber-100/90 text-amber-950 border border-amber-200/90 rounded-full text-xs font-medium transition overflow-hidden">
+                    <button type="button" onclick="addFavoriteToCurrentDay('${fav.id}')" class="pl-3 pr-2 py-1.5 flex items-center gap-1 cursor-pointer" title="Προσθήκη στο ημερολόγιο">
+                        <span>${escapeHTML(fav.name)}</span>
+                        <span class="text-amber-700 font-bold">${fav.carbs}g</span>
+                    </button>
+                    <button type="button" onclick="removeFavorite('${fav.id}', event)" class="pr-2.5 pl-1 py-1.5 text-amber-700/70 hover:text-rose-600 transition cursor-pointer" title="Αφαίρεση από τα Αγαπημένα">
+                        <i class="fa-solid fa-xmark text-[11px]"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function renderQuickChips() {
+            const container = document.getElementById('quick-food-chips');
+            if (!container) return;
+            container.innerHTML = QUICK_FOODS.map((item, idx) => `
+                <button type="button" onclick="addQuickFood(${idx})" class="text-xs font-medium bg-slate-100 hover:bg-cyan-50 text-slate-700 hover:text-cyan-900 border border-slate-200/80 hover:border-cyan-300 px-3 py-1.5 rounded-full transition cursor-pointer">
+                    + ${escapeHTML(item.name)} <span class="text-slate-400 font-semibold">${item.carbs}g</span>
+                </button>
+            `).join('');
+        }
+
+        function addQuickFood(index) {
+            const item = QUICK_FOODS[index];
+            if (!item) return;
+            const category = document.getElementById('meal-category')?.value || 'Σνακ';
+            const time = document.getElementById('meal-time')?.value || getCurrentTimeString();
+            addMealToCurrentDay({ name: item.name, carbs: item.carbs, fiber: item.fiber, gi: item.gi, category, time, addToFav: false });
+        }
+
+        function deleteMeal(mealId) {
+            const dayRec = ensureDayRecord(currentDateStr);
+            dayRec.meals = dayRec.meals.filter(m => m.id !== mealId);
+            saveToStorage();
+            renderDayView();
+            renderWeeklyChart();
+            showToast("Το γεύμα διαγράφηκε από την ημέρα.", "info");
+        }
+
+        function openEditMealModal(mealId) {
+            const dayRec = ensureDayRecord(currentDateStr);
+            const meal = dayRec.meals.find(m => m.id === mealId);
+            if (!meal) return;
+
+            document.getElementById('edit-meal-id').value = meal.id;
+            document.getElementById('edit-meal-name').value = meal.name || '';
+            document.getElementById('edit-meal-category').value = ['Πρωινό', 'Μεσημεριανό', 'Βραδινό', 'Σνακ'].includes(meal.category) ? meal.category : 'Σνακ';
+            document.getElementById('edit-meal-time').value = meal.time || getCurrentTimeString();
+            document.getElementById('edit-meal-carbs').value = String(meal.carbs ?? 0);
+            document.getElementById('edit-meal-fiber').value = String(meal.fiber ?? 0);
+            document.getElementById('edit-meal-modal').classList.remove('hidden');
+        }
+
+        function closeEditMealModal() {
+            document.getElementById('edit-meal-modal').classList.add('hidden');
+        }
+
+        function saveEditedMeal(event) {
+            event.preventDefault();
+            const mealId = document.getElementById('edit-meal-id').value;
+            const name = (document.getElementById('edit-meal-name').value || '').trim();
+            const category = document.getElementById('edit-meal-category').value;
+            const time = document.getElementById('edit-meal-time').value || getCurrentTimeString();
+            const carbsVal = parseFloat(document.getElementById('edit-meal-carbs').value);
+            const fiberVal = parseFloat(document.getElementById('edit-meal-fiber').value) || 0;
+
+            if (isNaN(carbsVal) || carbsVal < 0) {
+                showToast("Βάλε έγκυρους υδατάνθρακες σε γραμμάρια.", "error");
+                return;
+            }
+
+            const dayRec = ensureDayRecord(currentDateStr);
+            const meal = dayRec.meals.find(m => m.id === mealId);
+            if (!meal) return;
+
+            const cleanCarbs = Math.round(carbsVal * 10) / 10;
+            const cleanFiber = Math.round(Math.max(0, fiberVal) * 10) / 10;
+            meal.name = name || `${category} (${cleanCarbs}g υδατ.)`;
+            meal.category = category;
+            meal.time = time;
+            meal.carbs = cleanCarbs;
+            meal.fiber = cleanFiber;
+            meal.gl = Math.round((cleanCarbs * (meal.gi || 45)) / 100);
+
+            saveToStorage();
+            closeEditMealModal();
+            renderDayView();
+            renderWeeklyChart();
+            showToast("Το γεύμα ενημερώθηκε.", "success");
+        }
+
+        function addActualInsulinDose(event) {
+            event.preventDefault();
+            const unitsInput = document.getElementById('actual-insulin-units');
+            const typeSelect = document.getElementById('actual-insulin-type');
+            const timeInput = document.getElementById('actual-insulin-time');
+            const noteInput = document.getElementById('actual-insulin-note');
+
+            const units = parseFloat(unitsInput.value);
+            const doseType = typeSelect.value || 'Γεύμα';
+            const time = timeInput.value || getCurrentTimeString();
+            const note = (noteInput.value || '').trim();
+
+            if (isNaN(units) || units <= 0 || units > 300) {
+                showToast("Βάλε έγκυρες μονάδες ινσουλίνης (U).", "error");
+                return;
+            }
+
+            const dayRec = ensureDayRecord(currentDateStr);
+            dayRec.actualInsulin.push({
+                id: 'ins_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                units: Math.round(units * 10) / 10,
+                type: doseType,
+                time,
+                note
+            });
+
+            saveToStorage();
+            unitsInput.value = '';
+            noteInput.value = '';
+            setDefaultActualInsulinTime();
+            renderDayView();
+            showToast(`Καταγράφηκε δόση ${units.toFixed(1)} U (${doseType}).`, "success");
+        }
+
+        function deleteActualInsulinDose(doseId) {
+            const dayRec = ensureDayRecord(currentDateStr);
+            dayRec.actualInsulin = dayRec.actualInsulin.filter(d => d.id !== doseId);
+            saveToStorage();
+            renderDayView();
+            showToast("Η καταγραφή ινσουλίνης διαγράφηκε.", "info");
+        }
+
+        function onDayNoteInput() {
+            const noteInput = document.getElementById('day-notes-input');
+            const statusEl = document.getElementById('day-note-status');
+            if (!noteInput) return;
+
+            const dayRec = ensureDayRecord(currentDateStr);
+            dayRec.note = noteInput.value;
+            saveToStorage();
+            if (statusEl) {
+                statusEl.textContent = dayRec.note ? 'Αποθηκεύτηκε' : 'Αποθηκεύεται αυτόματα';
+                statusEl.className = dayRec.note ? 'text-[11px] font-semibold text-emerald-700' : 'text-[11px] font-medium text-slate-400';
+            }
+        }
+
+        function addGlucoseReading(event) {
+            event.preventDefault();
+            const valInput = document.getElementById('glucose-value');
+            const timeInput = document.getElementById('glucose-time');
+            const value = parseInt(valInput.value, 10);
+            const time = timeInput.value || getCurrentTimeString();
+            if (isNaN(value) || value < 20 || value > 600) return;
+
+            const dayRec = ensureDayRecord(currentDateStr);
+            dayRec.glucose.push({ id: 'gl_' + Date.now(), value, time });
+            dayRec.glucose.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+            saveToStorage();
+            valInput.value = '';
+            setDefaultGlucoseTime();
+            renderDayView();
+            showToast(`Καταγράφηκε σάκχαρο ${value} mg/dL (${time})`, 'success');
+        }
+
+        function deleteGlucoseReading(glId) {
+            const dayRec = ensureDayRecord(currentDateStr);
+            dayRec.glucose = dayRec.glucose.filter(g => g.id !== glId);
+            saveToStorage();
+            renderDayView();
+        }
+
+        function getGlucoseBadge(val) {
+            if (val < 70) return { label: 'Χαμηλό', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+            if (val <= 140) return { label: 'Φυσιολογικό εύρος', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+            if (val <= 180) return { label: 'Ελαφρώς αυξημένο', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+            return { label: 'Υψηλό', cls: 'bg-rose-100 text-rose-800 border-rose-200' };
+        }
+
+        function renderDayView() {
+            const dateInputEl = document.getElementById('selected-date');
+            if (dateInputEl) dateInputEl.value = currentDateStr;
+            document.getElementById('summary-date-label').textContent = formatGreekDate(currentDateStr);
+            document.getElementById('history-day-subtitle').textContent = currentDateStr;
+
+            const dayRec = ensureDayRecord(currentDateStr);
+            const meals = [...dayRec.meals].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+            const glucose = [...dayRec.glucose];
+            const actualInsulin = [...dayRec.actualInsulin].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+            const noteInput = document.getElementById('day-notes-input');
+            const noteStatus = document.getElementById('day-note-status');
+            if (noteInput) noteInput.value = dayRec.note || '';
+            if (noteStatus) {
+                noteStatus.textContent = dayRec.note ? 'Αποθηκεύτηκε' : 'Αποθηκεύεται αυτόματα';
+                noteStatus.className = dayRec.note ? 'text-[11px] font-semibold text-emerald-700' : 'text-[11px] font-medium text-slate-400';
+            }
+
+            const totalCarbs = Math.round(meals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0) * 10) / 10;
+            const totalFiber = Math.round(meals.reduce((sum, m) => sum + (Number(m.fiber) || 0), 0) * 10) / 10;
+            const totalGl = meals.reduce((sum, m) => sum + (Number(m.gl) || 0), 0);
+
+            const mealInsulinTotal = Math.round(meals.reduce((sum, m) => sum + calculateInsulinUnits(m.carbs, m.time, m.category).units, 0) * 10) / 10;
+            const correctionInsulinTotal = Math.round(glucose.reduce((sum, g) => sum + calculateGlucoseCorrection(g.value).units, 0) * 10) / 10;
+            const estimatedTotalInsulin = Math.round((mealInsulinTotal + correctionInsulinTotal) * 10) / 10;
+
+            document.getElementById('total-carbs-display').textContent = `${totalCarbs}g`;
+            document.getElementById('meals-count-display').textContent = String(meals.length);
+            document.getElementById('total-fiber-display').textContent = `Ίνες: ${totalFiber}g`;
+            document.getElementById('avg-gl-display').innerHTML = `Γλυκαιμικό φορτίο ημέρας: <strong>${totalGl}</strong>`;
+            document.getElementById('history-meals-badge').textContent = `${meals.length} ${meals.length === 1 ? 'γεύμα' : 'γεύματα'}`;
+
+            document.getElementById('day-meal-insulin-display').textContent = `${mealInsulinTotal.toFixed(1)} U`;
+            document.getElementById('day-correction-insulin-display').textContent = `${correctionInsulinTotal.toFixed(1)} U`;
+            document.getElementById('estimated-insulin-display').textContent = `${estimatedTotalInsulin.toFixed(1)} U`;
+            document.getElementById('estimated-insulin-breakdown').textContent =
+                `Γεύματα: ${mealInsulinTotal.toFixed(1)} U · Διόρθωση: ${correctionInsulinTotal.toFixed(1)} U`;
+
+            const pct = Math.min(100, Math.round((totalCarbs / dailyCarbGoal) * 100));
+            const progressBar = document.getElementById('carbs-progress-bar');
+            progressBar.style.width = `${pct}%`;
+            progressBar.className = `h-full rounded-full transition-all duration-300 ${totalCarbs > dailyCarbGoal ? 'bg-amber-500' : 'bg-cyan-600'}`;
+
+            const diff = Math.round((dailyCarbGoal - totalCarbs) * 10) / 10;
+            document.getElementById('goal-remaining-text').textContent = diff >= 0
+                ? `${diff}g υπόλοιπο από ${dailyCarbGoal}g`
+                : `${Math.abs(diff)}g πάνω από τον στόχο (${dailyCarbGoal}g)`;
+
+            const mealsContainer = document.getElementById('meals-list-container');
+            if (meals.length === 0) {
+                mealsContainer.innerHTML = `
+                    <div class="text-center py-10 px-4 border-2 border-dashed border-slate-200 rounded-2xl">
+                        <i class="fa-solid fa-bowl-rice text-3xl text-slate-300 mb-2"></i>
+                        <p class="text-sm font-medium text-slate-600">Δεν έχουν καταγραφεί γεύματα για αυτή την ημέρα.</p>
+                        <p class="text-xs text-slate-400 mt-1">Χρησιμοποίησε τη φόρμα αριστερά ή τις γρήγορες επιλογές για να ξεκινήσεις.</p>
+                    </div>
+                `;
+            } else {
+                mealsContainer.innerHTML = meals.map(meal => {
+                    const isFav = isMealInFavorites(meal.name);
+                    const dose = calculateInsulinUnits(meal.carbs, meal.time, meal.category);
+                    return `
+                        <div class="group flex items-start justify-between gap-3 bg-slate-50/80 hover:bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 transition fade-in">
+                            <div class="space-y-1 min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-cyan-100 text-cyan-800">${escapeHTML(meal.category)}</span>
+                                    <span class="text-xs font-semibold text-slate-500"><i class="fa-regular fa-clock mr-1"></i>${escapeHTML(meal.time)}</span>
+                                    <span class="text-[11px] font-medium text-slate-400">(${dose.periodLabel} ÷${dose.divisor})</span>
+                                </div>
+                                <p class="text-sm font-semibold text-slate-800 break-words">${escapeHTML(meal.name)}</p>
+                                <div class="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
+                                    <span>Ίνες: <strong class="text-slate-700">${meal.fiber || 0}g</strong></span>
+                                    <span>ΓΦ: <strong class="text-slate-700">${meal.gl || 0}</strong></span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <div class="text-right mr-1">
+                                    <span class="inline-block text-base font-extrabold text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2.5 py-1 rounded-lg">${meal.carbs}g</span>
+                                    <div class="text-xs font-extrabold text-indigo-700 mt-1">${dose.units.toFixed(1)} U</div>
+                                </div>
+                                <button type="button" onclick="toggleMealFavoriteById('${meal.id}')" class="${isFav ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-amber-500 hover:bg-amber-50'} p-2 rounded-lg transition cursor-pointer" title="${isFav ? 'Αφαίρεση από τα Αγαπημένα' : 'Προσθήκη στα Αγαπημένα'}">
+                                    <i class="fa-solid fa-star text-sm"></i>
+                                </button>
+                                <button type="button" onclick="openEditMealModal('${meal.id}')" class="text-slate-400 hover:text-cyan-700 hover:bg-cyan-50 p-2 rounded-lg transition cursor-pointer" title="Επεξεργασία γεύματος">
+                                    <i class="fa-solid fa-pen-to-square text-sm"></i>
+                                </button>
+                                <button type="button" onclick="deleteMeal('${meal.id}')" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-2 rounded-lg transition cursor-pointer" title="Διαγραφή γεύματος">
+                                    <i class="fa-solid fa-trash-can text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const actualInsulinContainer = document.getElementById('actual-insulin-list-container');
+            const actualInsulinTotalEl = document.getElementById('actual-insulin-total-display');
+            const actualInsulinTotal = Math.round(actualInsulin.reduce((sum, d) => sum + (Number(d.units) || 0), 0) * 10) / 10;
+            if (actualInsulinTotalEl) actualInsulinTotalEl.textContent = `${actualInsulinTotal.toFixed(1)} U`;
+
+            if (actualInsulinContainer) {
+                if (actualInsulin.length === 0) {
+                    actualInsulinContainer.innerHTML = `<p class="text-xs text-slate-400 italic">Δεν έχουν καταγραφεί πραγματικές δόσεις ινσουλίνης για αυτή τη μέρα.</p>`;
+                } else {
+                    actualInsulinContainer.innerHTML = actualInsulin.map(d => `
+                        <div class="flex items-center justify-between gap-2 bg-indigo-50/50 border border-indigo-200/70 rounded-xl px-3 py-2.5 fade-in">
+                            <div class="flex items-center gap-2.5 flex-wrap min-w-0">
+                                <span class="text-xs font-semibold text-slate-500"><i class="fa-regular fa-clock mr-1"></i>${escapeHTML(d.time)}</span>
+                                <span class="text-sm font-extrabold text-indigo-800">${Number(d.units).toFixed(1)} U</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">${escapeHTML(d.type)}</span>
+                                ${d.note ? `<span class="text-xs text-slate-600 truncate">${escapeHTML(d.note)}</span>` : ''}
+                            </div>
+                            <button type="button" onclick="deleteActualInsulinDose('${d.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition cursor-pointer shrink-0" title="Διαγραφή δόσης">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            const glucoseContainer = document.getElementById('glucose-list-container');
+            const latestGlEl = document.getElementById('latest-glucose-display');
+            const glStatusEl = document.getElementById('glucose-status-text');
+
+            if (glucose.length === 0) {
+                latestGlEl.textContent = '—';
+                glStatusEl.textContent = 'Καμία μέτρηση σήμερα';
+                glucoseContainer.innerHTML = `<p class="text-xs text-slate-400 italic">Δεν έχουν καταγραφεί μετρήσεις σακχάρου για αυτή τη μέρα.</p>`;
+            } else {
+                const last = glucose[glucose.length - 1];
+                const lastBadge = getGlucoseBadge(last.value);
+                latestGlEl.textContent = String(last.value);
+                glStatusEl.textContent = `${lastBadge.label} · ώρα ${last.time}`;
+
+                glucoseContainer.innerHTML = glucose.map(g => {
+                    const b = getGlucoseBadge(g.value);
+                    const corr = calculateGlucoseCorrection(g.value);
+                    return `
+                        <div class="flex items-center justify-between bg-slate-50 border border-slate-200/70 rounded-xl px-3.5 py-2.5 fade-in">
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <span class="text-base font-extrabold text-slate-900">${g.value} <span class="text-xs font-normal text-slate-500">mg/dL</span></span>
+                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${b.cls}">${b.label}</span>
+                                <span class="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">Διόρθωση: ${corr.units.toFixed(1)} U</span>
+                                <span class="text-xs text-slate-500">${escapeHTML(g.time)}</span>
+                            </div>
+                            <button type="button" onclick="deleteGlucoseReading('${g.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition cursor-pointer" title="Διαγραφή μέτρησης">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderWeeklyChart() {
+            const canvas = document.getElementById('weeklyCarbsChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const labels = [];
+            const dataPoints = [];
+            const baseParts = currentDateStr.split('-').map(Number);
+            const baseDate = new Date(baseParts[0], baseParts[1] - 1, baseParts[2]);
+
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(baseDate);
+                d.setDate(baseDate.getDate() - i);
+                const key = getLocalDateString(d);
+                labels.push(d.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' }));
+                const dayMeals = appData[key]?.meals || [];
+                const sumCarbs = Math.round(dayMeals.reduce((acc, m) => acc + (Number(m.carbs) || 0), 0) * 10) / 10;
+                dataPoints.push(sumCarbs);
+            }
+
+            if (weeklyChartInstance) weeklyChartInstance.destroy();
+
+            weeklyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Υδατάνθρακες (g)',
+                        data: dataPoints,
+                        backgroundColor: 'rgba(14, 116, 144, 0.78)',
+                        hoverBackgroundColor: 'rgba(14, 116, 144, 1)',
+                        borderRadius: 8,
+                        maxBarThickness: 38
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+                        x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function changeDay(offsetDays) {
+            const parts = currentDateStr.split('-').map(Number);
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            d.setDate(d.getDate() + offsetDays);
+            currentDateStr = getLocalDateString(d);
+            renderDayView();
+            renderWeeklyChart();
+        }
+
+        function goToToday() {
+            currentDateStr = getLocalDateString(new Date());
+            renderDayView();
+            renderWeeklyChart();
+        }
+
+        function onDateInputChange() {
+            const val = document.getElementById('selected-date')?.value;
+            if (val) {
+                currentDateStr = val;
+                renderDayView();
+                renderWeeklyChart();
+            }
+        }
+
+        function openGoalModal() {
+            document.getElementById('goal-input').value = dailyCarbGoal;
+            document.getElementById('goal-modal').classList.remove('hidden');
+        }
+
+        function closeGoalModal() {
+            document.getElementById('goal-modal').classList.add('hidden');
+        }
+
+        function saveDailyGoal(event) {
+            event.preventDefault();
+            const val = parseInt(document.getElementById('goal-input').value, 10);
+            if (!isNaN(val) && val >= 20) {
+                dailyCarbGoal = val;
+                saveToStorage();
+                updateGoalDisplays();
+                renderDayView();
+                closeGoalModal();
+                showToast(`Ο ημερήσιος στόχος ορίστηκε στα ${dailyCarbGoal}g.`, 'success');
+            }
+        }
+
+        function updateGoalDisplays() {
+            const badge = document.getElementById('goal-display-badge');
+            if (badge) badge.textContent = `${dailyCarbGoal}g`;
+        }
+
+        function exportToCSV() {
+            const dates = Object.keys(appData).sort();
+            let csvContent = "\uFEFFΗμερομηνία,Ώρα,Τύπος Καταχώρησης,Κατηγορία / Είδος,Περιγραφή / Σημείωση,Υδατάνθρακες (g),Μονάδες Ινσουλίνης (U),Φυτικές Ίνες (g),Γλυκαιμικό Φορτίο\n";
+            let hasRows = false;
+
+            dates.forEach(dateStr => {
+                const dayObj = appData[dateStr] || {};
+                (dayObj.meals || []).forEach(m => {
+                    hasRows = true;
+                    const safeName = `"${String(m.name || '').replace(/"/g, '""')}"`;
+                    const dose = calculateInsulinUnits(m.carbs, m.time, m.category);
+                    csvContent += `${dateStr},${m.time || ''},Γεύμα,${m.category || ''},${safeName},${m.carbs ?? 0},${dose.units.toFixed(1)},${m.fiber || 0},${m.gl || 0}\n`;
+                });
+                (dayObj.glucose || []).forEach(g => {
+                    hasRows = true;
+                    const correction = calculateGlucoseCorrection(g.value);
+                    csvContent += `${dateStr},${g.time || ''},Μέτρηση Σακχάρου,-,"${g.value} mg/dL (${correction.formulaText})",-,${correction.units.toFixed(1)},-,-\n`;
+                });
+                (dayObj.actualInsulin || []).forEach(d => {
+                    hasRows = true;
+                    const safeNote = `"${String(d.note || 'Πραγματική δόση').replace(/"/g, '""')}"`;
+                    csvContent += `${dateStr},${d.time || ''},Πραγματική Ινσουλίνη,${d.type || ''},${safeNote},-,${Number(d.units || 0).toFixed(1)},-,-\n`;
+                });
+                if (dayObj.note && String(dayObj.note).trim()) {
+                    hasRows = true;
+                    const safeDayNote = `"${String(dayObj.note).trim().replace(/"/g, '""')}"`;
+                    csvContent += `${dateStr},-,Σημείωση Ημέρας,Συνθήκες,${safeDayNote},-,-,-,-\n`;
+                }
+            });
+
+            if (!hasRows) {
+                showToast("Δεν υπάρχουν ακόμη δεδομένα για εξαγωγή σε CSV.", "info");
+                return;
+            }
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `istoriko_diaviti_${getLocalDateString(new Date())}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("Το αρχείο CSV κατέβηκε επιτυχώς.", "success");
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                dailyCarbGoal, insulinRatios, glucoseCorrection, customFavorites, appData
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `diavitis_backup_${getLocalDateString(new Date())}.json`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("Το αντίγραφο ασφαλείας JSON κατέβηκε.", "success");
+        }
+
+        function triggerImportJSON() {
+            document.getElementById('import-json-input')?.click();
+        }
+
+        function handleImportJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(String(e.target?.result || ''));
+                    if (!parsed || typeof parsed !== 'object' || !parsed.appData || typeof parsed.appData !== 'object') {
+                        showToast("Το αρχείο JSON δεν έχει έγκυρη μορφή αντιγράφου ασφαλείας.", "error");
+                        return;
+                    }
+                    appData = parsed.appData;
+                    if (Array.isArray(parsed.customFavorites)) customFavorites = parsed.customFavorites;
+                    if (Number(parsed.dailyCarbGoal) > 0) dailyCarbGoal = Number(parsed.dailyCarbGoal);
+                    if (parsed.insulinRatios && typeof parsed.insulinRatios === 'object') {
+                        insulinRatios = {
+                            morning: Number(parsed.insulinRatios.morning) > 0 ? Number(parsed.insulinRatios.morning) : insulinRatios.morning,
+                            noon: Number(parsed.insulinRatios.noon) > 0 ? Number(parsed.insulinRatios.noon) : insulinRatios.noon,
+                            evening: Number(parsed.insulinRatios.evening) > 0 ? Number(parsed.insulinRatios.evening) : insulinRatios.evening
+                        };
+                    }
+                    if (parsed.glucoseCorrection && typeof parsed.glucoseCorrection === 'object') {
+                        glucoseCorrection = {
+                            subtract: Number(parsed.glucoseCorrection.subtract) >= 0 ? Number(parsed.glucoseCorrection.subtract) : glucoseCorrection.subtract,
+                            divisor: Number(parsed.glucoseCorrection.divisor) > 0 ? Number(parsed.glucoseCorrection.divisor) : glucoseCorrection.divisor
+                        };
+                    }
+                    saveToStorage();
+                    renderFavoritesChips();
+                    updateGoalDisplays();
+                    updateRatioDisplays();
+                    updateCorrectionDisplays();
+                    updateQuickDoseCalculators();
+                    renderDayView();
+                    renderWeeklyChart();
+                    showToast("Η επαναφορά από JSON ολοκληρώθηκε επιτυχώς!", "success");
+                } catch (err) {
+                    showToast("Αδύνατη η ανάγνωση του αρχείου JSON.", "error");
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function escapeHTML(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'info') {
+            const existing = document.getElementById('toast-notification');
+            if (existing) existing.remove();
+
+            const colors = {
+                success: 'bg-emerald-700 text-white',
+                error: 'bg-rose-700 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            const toast = document.createElement('div');
+            toast.id = 'toast-notification';
+            toast.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold fade-in flex items-center gap-2 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>${escapeHTML(message)}</span>`;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2600);
+        }
+
+        let deferredInstallPrompt = null;
+
+        function setupPWAManifestAndIcon() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0e7490"/><path d="M96 36C66 72 48 96 48 118c0 26.5 21.5 48 48 48s48-21.5 48-48c0-22-18-46-48-82z" fill="#ffffff" fill-opacity="0.92"/><circle cx="96" cy="118" r="18" fill="#0e7490"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+            const appleLink = document.getElementById('pwa-apple-icon');
+            if (appleLink) appleLink.href = iconUrl;
+
+            const manifestObj = {
+                name: 'Ημερολόγιο Διαβήτη & Υδατάνθρακες',
+                short_name: 'Διαβήτης',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#f1f5f9',
+                theme_color: '#0e7490',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+                ]
+            };
+
+            const manifestLink = document.getElementById('pwa-manifest-link');
+            if (manifestLink) {
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                manifestLink.href = URL.createObjectURL(blob);
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+
+        function triggerInstallApp() {
+            if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === 'function') {
+                deferredInstallPrompt.prompt();
+                deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; }).catch(() => {});
+                return;
+            }
+            document.getElementById('install-app-modal')?.classList.remove('hidden');
+        }
+
+        function closeInstallModal() {
+            document.getElementById('install-app-modal')?.classList.add('hidden');
+        }
+
+        function downloadStandaloneHTML() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `index.html`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Κατέβηκε το αρχείο index.html.', 'success');
+        }
+
+        window.onload = function() {
+            setupPWAManifestAndIcon();
+            loadFromStorage();
+            const dateEl = document.getElementById('selected-date');
+            if (dateEl) dateEl.value = currentDateStr;
+            setDefaultMealTimeAndCategory();
+            setDefaultGlucoseTime();
+            setDefaultActualInsulinTime();
+            renderFavoritesChips();
+            renderQuickChips();
+            updateGoalDisplays();
+            updateRatioDisplays();
+            updateCorrectionDisplays();
+            updateQuickDoseCalculators();
+            renderDayView();
+            renderWeeklyChart();
+        };
+    </script>
+</body>
+</html>
